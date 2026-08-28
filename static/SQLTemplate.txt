@@ -1,0 +1,664 @@
+------------------------------------------------------------------------------------01_mdf_TT_Constants_add_constatn_SpecialCharacters
+BEGIN TRY
+   BEGIN TRANSACTION
+
+   INSERT INTO [dbo].[TT_Constants]
+   (
+      UserName,
+      DateChanged,
+      CoyCode,
+      ConstCode,
+      ConstName,
+      ConstType,
+      ConstValue
+   )
+   VALUES
+   (
+      N'CHN-00000810',
+      GETDATE(),
+      'KGC',
+      'SpecialCharacters',
+      N'Special characters for cleaning                   ',
+      2, --string/text
+      N'/ * - + , = . ! : % ; ? ( ) _ '' \ " < > « » # ? $ & ~ { }'
+   );
+
+   COMMIT TRANSACTION
+END TRY
+BEGIN CATCH
+   ROLLBACK TRANSACTION;
+
+   DECLARE @ErrorMessage NVARCHAR(4000) = ERROR_MESSAGE();
+   DECLARE @ErrorSeverity INT = ERROR_SEVERITY();
+   DECLARE @ErrorState INT = ERROR_STATE();
+
+   RAISERROR(@ErrorMessage, @ErrorSeverity, @ErrorState);
+END CATCH;
+------------------------------------------------------------------------------------ 02_FN_WPartNumberClear / функция для очистки-замены на пустоту по спец символам
+
+/******************************************************************************/
+-- PURPOSE       : Function returns the value of given Manas constant
+-- PROGRAMS      : Common function
+
+-- WRITTEN BY    : 2026-06-19|Omuraliev Kutman Shabdanbekovich (OKSH) #ITSD-00000337_CHN-00000810
+
+-- EXAMPLE       : SELECT dbo.FN_WPartNumberClear('123-4',DEFAULT)
+/******************************************************************************/
+
+
+CREATE OR ALTER FUNCTION dbo.FN_WPartNumberClear
+(
+    @InputValue     NVARCHAR(256),
+    @CharsToRemove  NVARCHAR(4000) = NULL
+)
+RETURNS NVARCHAR(256)
+AS
+BEGIN
+    DECLARE @Result NVARCHAR(256);
+    DECLARE @Index  INT;
+    DECLARE @Char   NCHAR(1);
+
+    SET @Result = @InputValue;
+
+    IF @Result IS NULL
+        RETURN NULL;
+
+    IF @CharsToRemove IS NULL OR LEN(@CharsToRemove) = 0
+    BEGIN
+        SET @CharsToRemove = dbo.FN_GetConstantValue('KGC', 'SpecialCharacters');
+    END;
+
+    SET @Index = 1;
+
+    WHILE @Index <= LEN(@CharsToRemove)
+    BEGIN
+        SET @Char = SUBSTRING(@CharsToRemove, @Index, 1);
+        SET @Result = REPLACE(@Result, @Char, N'');
+        SET @Index = @Index + 1;
+    END;
+
+    RETURN @Result;
+END;
+------------------------------------------------------------------------------------ 03_osc_TP_SuppItem_AddColumn_SuppItemCode_OEM_Clear / добавление очищенных колонок
+
+ALTER TABLE dbo.TP_SuppItem
+ADD SuppItemCodeClear nvarchar(256) COLLATE SQL_Latin1_General_CP850_BIN NULL;
+
+ALTER TABLE dbo.TP_SuppItem
+ADD OEMClear nvarchar(256) COLLATE SQL_Latin1_General_CP850_BIN NULL;
+
+------------------------------------------------------------------------------------ 04_mdf_TP_SuppItem_Update_SuppItemCode_OEM_Clear / добавление очищенных данных
+
+DISABLE TRIGGER dbo.TR_TP_SuppItem ON dbo.TP_SuppItem;
+
+UPDATE dbo.TP_SuppItem
+SET SuppItemCodeClear = dbo.FN_WPartNumberClear(SuppItemCode, DEFAULT),
+	OEMClear = dbo.FN_WPartNumberClear(OEM, DEFAULT)
+WHERE SuppItemCode IS NOT NULL
+	OR OEMPartNumber IS NOT NULL;
+
+ENABLE TRIGGER dbo.TR_TP_SuppItem ON dbo.TP_SuppItem;
+
+------------------------------------------------------------------------------------05_osc_ixn_TP_SuppItem__SuppItemCode_OEM_Clear / добавление индекса 
+
+CREATE NONCLUSTERED INDEX ixn_TP_SuppItem__SuppItemCode_OEM_Clear
+ON dbo.TP_SuppItem
+(
+    SuppItemCodeClear ASC,
+    OEMClear ASC
+)
+WITH
+(
+    PAD_INDEX = OFF,
+    FILLFACTOR = 100,
+    SORT_IN_TEMPDB = OFF,
+    IGNORE_DUP_KEY = OFF,
+    STATISTICS_NORECOMPUTE = OFF,
+    ONLINE = OFF,
+    ALLOW_ROW_LOCKS = ON,
+    ALLOW_PAGE_LOCKS = ON
+)
+ON [PRIMARY];
+
+------------------------------------------------------------------------------------06_osc_TS_RequestSupplier_AddColumn_SuppItemCode_OEM_Clear / добавление очищенных колонок
+ALTER TABLE dbo.TS_RequestSupplier
+ADD SuppItemCodeClear nvarchar(256) COLLATE SQL_Latin1_General_CP850_BIN NULL;
+
+ALTER TABLE dbo.TS_RequestSupplier
+ADD OEMClear nvarchar(256) COLLATE SQL_Latin1_General_CP850_BIN NULL;
+------------------------------------------------------------------------------------07_mdf_TS_RequestSupplier_Update_SuppItemCode_OEM_Clear / добавление очищенных данных
+UPDATE dbo.TS_RequestSupplier
+SET SuppItemCodeClear = dbo.FN_WPartNumberClear(SuppItemCode, DEFAULT),
+	OEMClear = dbo.FN_WPartNumberClear(OEM, DEFAULT)
+WHERE SuppItemCode IS NOT NULL
+	OR OEMPartNumber IS NOT NULL;
+------------------------------------------------------------------------------------08_osc_ixn_TP_SuppItem__SuppItemCode_OEM_Clear / добавление индекса 
+
+CREATE NONCLUSTERED INDEX ixn_TS_RequestSupplier_SuppItemCode_OEM_Clear
+ON dbo.TS_RequestSupplier
+(
+    SuppItemCodeClear ASC,
+    OEMClear ASC
+)
+WITH
+(
+    PAD_INDEX = OFF,
+    FILLFACTOR = 100,
+    SORT_IN_TEMPDB = OFF,
+    IGNORE_DUP_KEY = OFF,
+    STATISTICS_NORECOMPUTE = OFF,
+    ONLINE = OFF,
+    ALLOW_ROW_LOCKS = ON,
+    ALLOW_PAGE_LOCKS = ON
+)
+ON [PRIMARY];
+
+------------------------------------------------------------------------------------09_SP_WHRepNomenclatureItemCheck.sql
+--**********************************************************************
+--PURPOSE     : Процедура проверки при создании нового товара (код товара, номер партии)
+--PROGRAMS    : prjNomenclature.exe
+--VERSION     : 1.3.0
+--UPDATED BY  : Omuraliev Kutman Shabdanbekovich (OKSH), 2026-06-19, #ITSD-00000337_CHN-00000810
+--UPDATED BY  : Джаманбаев Рысбек Дамирович (DRD), 2025-02-18, #SR-32951_CHN-630
+--UPDATED BY  : Джаманбаев Рысбек Дамирович (DRD), 2025-02-18, #SR-41050_CHN-505
+--WRITTEN BY  : Джаманбаев Рысбек Дамирович (DRD), 2024-09-04, #34573
+--EXAMPLE     : EXEC dbo.SP_WHRepNomenclatureItemCheck '00.00.001', 'CNPCP854E'
+--**********************************************************************
+ALTER PROCEDURE dbo.SP_WHRepNomenclatureItemCheck
+@pMode TINYINT = 0 -- 0 - Item Code and Part Number, 1 - only Item Code, 2 - only Part Number -- #SR-41050_CHN-505
+,@pItemCode CHAR(15)
+,@pPartNumber NVARCHAR(256)
+,@pDetailID INT = NULL
+,@pOEM NVARCHAR(500) -- (OKSH) #ITSD-00000337_CHN-00000810
+--,@pVersionNo INT = 0 -- #SR-41050_CHN-505
+
+AS
+BEGIN
+    SET @pPartNumber = dbo.FN_WPartNumberClear(@pPartNumber,DEFAULT);	-- (OKSH) #ITSD-00000337_CHN-00000810
+	SET @pOEM = dbo.FN_WPartNumberClear(@pOEM,DEFAULT);					-- (OKSH) #ITSD-00000337_CHN-00000810
+    DECLARE @ItemAlreadyExists BIT = 0
+    DECLARE @RequestAlreadyExists BIT = 0
+    DECLARE @RequestNumber NVARCHAR(25) = ''
+    DECLARE @Requestor NVARCHAR(250) = ''
+    DECLARE @PartNumberAlreadyExists BIT = 0
+    DECLARE @OEMAlreadyExists BIT = 0	-- (OKSH) #ITSD-00000337_CHN-00000810
+    DECLARE @PurtNumberSuppCode CHAR(10) = ''
+    DECLARE @PurtNumberItemCode CHAR(15) = ''
+    --BEGIN-- (OKSH) #ITSD-00000337_CHN-00000810
+    -- Новые переменные для TS_RequestSupplier
+    DECLARE @RequestSupplierExists BIT = 0;
+    DECLARE @ReqSuppNumber CHAR(25) = '';
+    DECLARE @ReqSuppRequestor CHAR(250) = '';
+	--END-- (OKSH) #ITSD-00000337_CHN-00000810
+
+    -- Проверка в таблице товаров
+    IF @pMode IN (0, 1) -- #SR-41050_CHN-505 
+    BEGIN -- #SR-41050_CHN-505
+        SELECT 
+            @ItemAlreadyExists = 1
+        FROM dbo.TS_Item
+        WHERE ItemCode = @pItemCode
+    END -- #SR-41050_CHN-505
+
+    -- Проверка в таблице поставщиков товара(TP_SuppItem)
+    IF @pMode IN (0, 2) -- #SR-41050_CHN-505 
+    BEGIN -- #SR-41050_CHN-505
+	    IF @pPartNumber IS NOT NULL --проверка на ПАРТ НОМЕР -- (OKSH) #ITSD-00000337_CHN-00000810
+        BEGIN-- (OKSH) #ITSD-00000337_CHN-00000810
+--	    SELECT
+	    SELECT TOP 1 -- (OKSH) #ITSD-00000337_CHN-00000810    
+            @PartNumberAlreadyExists = 1
+            ,@PurtNumberSuppCode = si.SuppCode
+            ,@PurtNumberItemCode = it.ItemCode
+        FROM dbo.TP_SuppItem si
+        INNER JOIN dbo.TS_Item it ON si.ItemCode = it.ItemCode
+            AND it.StatusCode = 'A'
+        INNER JOIN dbo.TS_ItemType tp ON it.ItemTypeCode = tp.ItemTypeCode -- #SR-32951_CHN-630
+            AND  tp.[Status] = 'S' -- #SR-32951_CHN-630
+--        WHERE TRIM(si.SuppItemCode) = TRIM(@pPartNumber)
+            WHERE si.SuppItemCodeClear = @pPartNumber -- (OKSH) #ITSD-00000337_CHN-00000810
+            AND si.ItemCode <> @pItemCode 
+            -- AND si.VersionNo <> @pVersionNo -- #SR-41050_CHN-505
+        END --(OKSH) #ITSD-00000337_CHN-00000810
+        --BEGIN-- (OKSH) #ITSD-00000337_CHN-00000810
+        IF @pOEM IS NOT NULL -- проверка на ОЕМ
+        BEGIN
+            SELECT TOP 1
+                @OEMAlreadyExists = 1,
+                -- Берем данные поставщика, если они еще не были найдены по PartNumber
+                @PurtNumberSuppCode = COALESCE(NULLIF(@PurtNumberSuppCode, ''), si.SuppCode),
+                @PurtNumberItemCode = COALESCE(NULLIF(@PurtNumberItemCode, ''), it.ItemCode)
+            FROM dbo.TP_SuppItem si
+            INNER JOIN dbo.TS_Item it ON si.ItemCode = it.ItemCode AND it.StatusCode = 'A'
+            INNER JOIN dbo.TS_ItemType tp ON it.ItemTypeCode = tp.ItemTypeCode AND tp.[Status] = 'S'
+            WHERE si.OEMClear = @pOEM
+              AND si.ItemCode <> @pItemCode;
+        END --END-- (OKSH) #ITSD-00000337_CHN-00000810
+    END -- #SR-41050_CHN-505
+
+    
+    -- Проверка в таблице деталей запроса на создание товара (TS_RequestDetail)
+--    SELECT 
+    SELECT TOP 1 -- (OKSH) #ITSD-00000337_CHN-00000810
+        @RequestAlreadyExists = 1
+        ,@RequestNumber = 'RQ-' + RIGHT('00000000' + CAST(rh.RequestNumber AS NVARCHAR(25)), 9)
+        ,@Requestor = COALESCE(em.SurnameRu, em.Surname, '') + ' ' + COALESCE(em.GivenNameRu, em.GivenName, '') + ' ' + COALESCE(em.MiddleNameRu, em.MiddleName, '') 
+                      + ' (' + CAST(rh.Requestor AS NVARCHAR(10)) + ')'
+    FROM dbo.TS_RequestDetail rd
+    INNER JOIN dbo.TS_RequestHeader rh ON rd.RequestID = rh.RequestID
+        AND rh.StatusCode NOT IN (6000,9000)
+    LEFT JOIN dbo.HR_Emp_Master em ON rh.Requestor = em.EmpCode
+    WHERE rd.ItemCode = @pItemCode
+--        AND rd.DetailID <> @pDetailID
+    	AND (rd.DetailID <> @pDetailID OR @pDetailID IS NULL); --(OKSH) #ITSD-00000337_CHN-00000810 
+        
+    --BEGIN-- (OKSH) #ITSD-00000337_CHN-00000810 
+    -- проверка в таблице поставщиков из заявок (TS_RequestSupplier)
+    IF @pMode IN (0, 2)
+    BEGIN
+        IF @pPartNumber IS NOT NULL
+        BEGIN
+            SELECT TOP 1
+                @RequestSupplierExists = 1,
+                @ReqSuppNumber = 'RQ-' + RIGHT('00000000' + CAST(rh.RequestNumber AS NVARCHAR(25)), 9),
+                @ReqSuppRequestor = COALESCE(em.SurnameRu, em.Surname, '') + ' ' + COALESCE(em.GivenNameRu, em.GivenName, '') + ' ' + COALESCE(em.MiddleNameRu, em.MiddleName, '') 
+                              + ' (' + CAST(rh.Requestor AS NVARCHAR(10)) + ')'
+            FROM dbo.TS_RequestSupplier rs
+            INNER JOIN dbo.TS_RequestHeader rh ON rs.RequestID = rh.RequestID AND rh.StatusCode NOT IN (6000,9000)
+            LEFT JOIN dbo.HR_Emp_Master em ON rh.Requestor = em.EmpCode
+            WHERE rs.SuppItemCodeClear = @pPartNumber
+              AND (rs.DetailID <> @pDetailID OR @pDetailID IS NULL);
+        END
+
+        IF @pOEM IS NOT NULL AND @RequestSupplierExists = 0
+        BEGIN
+            SELECT TOP 1
+                @RequestSupplierExists = 1,
+                @ReqSuppNumber = 'RQ-' + RIGHT('00000000' + CAST(rh.RequestNumber AS NVARCHAR(25)), 9),
+                @ReqSuppRequestor = COALESCE(em.SurnameRu, em.Surname, '') + ' ' + COALESCE(em.GivenNameRu, em.GivenName, '') + ' ' + COALESCE(em.MiddleNameRu, em.MiddleName, '') 
+                              + ' (' + CAST(rh.Requestor AS NVARCHAR(10)) + ')'
+            FROM dbo.TS_RequestSupplier rs
+            INNER JOIN dbo.TS_RequestHeader rh ON rs.RequestID = rh.RequestID AND rh.StatusCode NOT IN (6000,9000)
+            LEFT JOIN dbo.HR_Emp_Master em ON rh.Requestor = em.EmpCode
+            WHERE rs.OEMClear = @pOEM
+              AND (rs.DetailID <> @pDetailID OR @pDetailID IS NULL);
+        END
+    END
+    --END-- (OKSH) #ITSD-00000337_CHN-00000810
+    
+    -- Вывод результата проверки
+    SELECT
+        @ItemAlreadyExists AS ItemAlreadyExists
+        ,@RequestAlreadyExists AS RequestAlreadyExists
+        ,@RequestNumber AS RequestNumber
+        ,@Requestor AS Requestor
+        ,@PartNumberAlreadyExists AS PartNumberAlreadyExists
+        ,@OEMAlreadyExists AS OEMAlreadyExists				-- (OKSH) #ITSD-00000337_CHN-00000810
+        ,@PurtNumberSuppCode AS PurtNumberSuppCode
+        ,@PurtNumberItemCode AS PurtNumberItemCode
+        ,@RequestSupplierExists AS RequestSupplierExists	-- (OKSH) #ITSD-00000337_CHN-00000810
+        ,@ReqSuppNumber AS ReqSuppNumber					-- (OKSH) #ITSD-00000337_CHN-00000810
+        ,@ReqSuppRequestor AS ReqSuppRequestor;				-- (OKSH) #ITSD-00000337_CHN-00000810
+
+
+END
+------------------------------------------------------------------------------------10_SP_WHDPNomenclatureRequestSupplier.sql
+--**********************************************************************
+--PURPOSE     : Процедура добавления/изменения/удаления данных поставщика
+--PROGRAMS    : prjNomenclature.exe
+--VERSION     : 1.2.0
+--UPDATED BY  : Omuraliev Kutman Shabdanbekovich (OKSH), 2026-06-19, #ITSD-00000337_CHN-00000810
+--UPDATED BY  : Джаманбаев Рысбек Дамирович (DRD), 2025-10-27, #SR-48650_CHN-685
+--WRITTEN BY  : Джаманбаев Рысбек Дамирович (DRD), 2024-09-04, #34573
+--EXAMPLE     : exec dbo.SP_WHDPNomenclatureRequestSupplier
+--**********************************************************************
+ALTER PROCEDURE dbo.SP_WHDPNomenclatureRequestSupplier
+@pMode NVARCHAR(6) -- ONLY 'INSERT' OR 'EDIT' OR 'DELETE'
+,@pSupplierID INT = NULL
+,@pRequestID INT
+,@pDetailID INT
+,@pSuppCode CHAR(10) = NULL
+,@pSuppItemCode NVARCHAR(256) = NULL
+,@pSuppItemName NVARCHAR(2000) = NULL
+,@pSuppItemNameRu NVARCHAR(2000) = NULL
+,@pItemUnitCode CHAR(10) = NULL
+,@pSuppItemLeadTime INT = NULL
+,@pDefaultSuppForItem BIT = 0 
+,@pQuoteDate DATETIME = NULL
+,@pQuotePrice1 FLOAT = NULL
+,@pQuotePrice2 FLOAT = NULL
+,@pOEM NVARCHAR(500) = NULL
+,@pOEMPartNumber NVARCHAR(200) = NULL
+,@pDepositPrice FLOAT = NULL -- #SR-48650_CHN-685
+ 
+AS
+BEGIN
+
+    BEGIN TRANSACTION
+    BEGIN TRY
+    ------------------------------------------------------------------------
+
+    IF @pMode = 'INSERT'
+    BEGIN
+
+        INSERT INTO dbo.TS_RequestSupplier
+            (RequestID
+            ,DetailID
+            ,SuppCode
+            ,SuppItemCode
+            ,SuppItemName
+            ,SuppItemNameRu
+            ,ItemUnitCode
+            ,SuppItemLeadTime
+            ,DefaultSuppForItem
+            ,QuoteDate
+            ,QuotePrice1
+            ,QuotePrice2
+            ,[OEM]
+            ,OEMPartNumber
+            ,DepositPrice -- #SR-48650_CHN-685
+            ,SuppItemCodeClear -- (OKSH) #ITSD-00000337_CHN-00000810
+            ,OEMClear          -- (OKSH) #ITSD-00000337_CHN-00000810
+            )
+        VALUES
+            (@pRequestID
+            ,@pDetailID
+            ,@pSuppCode
+            ,@pSuppItemCode
+            ,@pSuppItemName
+            ,@pSuppItemNameRu
+            ,@pItemUnitCode
+            ,@pSuppItemLeadTime
+            ,@pDefaultSuppForItem
+            ,@pQuoteDate
+            ,@pQuotePrice1
+            ,@pQuotePrice2
+            ,@pOEM
+            ,@pOEMPartNumber
+            ,@pDepositPrice -- #SR-48650_CHN-685
+            ,dbo.FN_WPartNumberClear(@pSuppItemCode, DEFAULT) -- (OKSH) #ITSD-00000337_CHN-00000810
+            ,dbo.FN_WPartNumberClear(@pOEM, DEFAULT)          -- (OKSH) #ITSD-00000337_CHN-00000810
+            )
+
+    END
+
+    IF @pMode = 'EDIT'
+    BEGIN
+        
+        UPDATE dbo.TS_RequestSupplier
+            SET 
+                UserName = SUSER_NAME()
+                ,DateChanged = GETDATE()
+                ,SuppCode = @pSuppCode
+                ,SuppItemCode = @pSuppItemCode
+                ,SuppItemName = @pSuppItemName
+                ,SuppItemNameRu = @pSuppItemNameRu
+                ,ItemUnitCode = @pItemUnitCode
+                ,SuppItemLeadTime = @pSuppItemLeadTime
+                ,DefaultSuppForItem = @pDefaultSuppForItem
+                ,QuoteDate = @pQuoteDate
+                ,QuotePrice1 = @pQuotePrice1
+                ,QuotePrice2 = @pQuotePrice2
+                ,[OEM] = @pOEM
+                ,OEMPartNumber = @pOEMPartNumber
+--                ,@pDepositPrice = @pDepositPrice -- #SR-48650_CHN-685
+                ,DepositPrice = @pDepositPrice 											-- (OKSH) #ITSD-00000337_CHN-00000810
+                ,SuppItemCodeClear = dbo.FN_WPartNumberClear(@pSuppItemCode, DEFAULT) 	-- (OKSH) #ITSD-00000337_CHN-00000810
+                ,OEMClear = dbo.FN_WPartNumberClear(@pOEM, DEFAULT)                  	-- (OKSH) #ITSD-00000337_CHN-00000810     
+        WHERE SupplierID = @pSupplierID
+            AND RequestID = @pRequestID
+            AND DetailID = @pDetailID
+
+    END
+
+
+    IF @pMode = 'DELETE'
+    BEGIN
+        
+        DELETE FROM dbo.TS_RequestSupplier
+        WHERE SupplierID = @pSupplierID
+            AND RequestID = @pRequestID
+            AND DetailID = @pDetailID
+
+    END
+
+    --------------------------------------------------------------------------
+    END TRY
+    BEGIN CATCH	
+        DECLARE @MessageError NVARCHAR(1000)
+        SELECT @MessageError = N'Ошибка обработки данных. Произведен откат транзакции.' + CHAR(13) + CHAR(10) + N'Сообщение об ошибке: ' + ERROR_MESSAGE()
+
+	    IF @@TRANCOUNT > 0  
+	    ROLLBACK TRANSACTION 
+        RAISERROR (@MessageError, 18, 1) WITH SETERROR
+    END CATCH
+
+    IF @@TRANCOUNT > 0  
+    COMMIT TRANSACTION
+
+END
+------------------------------------------------------------------------------------11_SP_WHDPNomenclatureSupplier.sql
+
+--**********************************************************************
+--PURPOSE     : Процедура добавления/изменения/удаления данных поставщика
+--PROGRAMS    : prjNomenclature.exe
+--VERSION     : 1.3.0
+--UPDATED BY  : Omuraliev Kutman Shabdanbekovich (OKSH), 2026-06-19, #ITSD-00000337_CHN-00000810
+--UPDATED BY  : Джаманбаев Рысбек Дамирович (DRD), 2025-10-27, #SR-48650_CHN-685
+--UPDATED BY  : Джаманбаев Рысбек Дамирович (DRD), 2025-02-18, #SR-41050_CHN-505
+--WRITTEN BY  : Джаманбаев Рысбек Дамирович (DRD), 2024-09-04, #34573
+--EXAMPLE     : exec dbo.SP_WHDPNomenclatureSupplier
+--**********************************************************************
+ALTER PROCEDURE dbo.SP_WHDPNomenclatureSupplier
+@pMode NVARCHAR(6) -- ONLY 'INSERT' OR 'EDIT' OR 'DELETE'
+,@pItemCode CHAR(15)
+,@pSuppCode CHAR(10)
+,@pVersionNo INT = NULL
+,@pSuppItemCode NVARCHAR(256) = NULL
+,@pSuppItemName NVARCHAR(2000) = NULL
+,@pSuppItemNameRu NVARCHAR(2000) = NULL
+,@pItemUnitCode CHAR(10) = NULL
+,@pSuppItemLeadTime INT = NULL
+,@pDefaultSuppForItem BIT = 0 
+,@pQuoteDate DATETIME = NULL
+,@pQuotePrice1 FLOAT = NULL
+,@pQuotePrice2 FLOAT = NULL
+,@pOEM NVARCHAR(500) = NULL
+,@pOEMPartNumber NVARCHAR(200) = NULL
+,@pDepositPrice FLOAT = NULL -- #SR-48650_CHN-685
+ 
+AS
+BEGIN
+    -- Begin #SR-41050_CHN-505
+    --***********************************************
+    -- Параметры. Для пересчета времени выполнения заказа
+    DECLARE @IsDefaultSuppForItemChanged BIT
+        ,@IsSuppCodeChanged BIT
+    
+    IF @pMode = 'INSERT'
+    BEGIN
+        SELECT @IsDefaultSuppForItemChanged = 1
+            ,@IsSuppCodeChanged = 1
+    END
+
+    IF @pMode = 'EDIT'
+    BEGIN
+        IF EXISTS(SELECT 1 FROM dbo.TP_SuppItem WHERE VersionNo = @pVersionNo AND DefaultSuppForItem <> 'Y' AND @pDefaultSuppForItem = 1)
+            SELECT @IsDefaultSuppForItemChanged = 1
+        ELSE
+            SELECT @IsDefaultSuppForItemChanged = 0
+
+        IF EXISTS(SELECT 1 FROM dbo.TP_SuppItem WHERE VersionNo = @pVersionNo AND SuppCode <> @pSuppCode)
+            SELECT @IsSuppCodeChanged = 1
+        ELSE
+           SELECT @IsSuppCodeChanged = 0
+
+    END
+
+    IF @pMode IN ('INSERT', 'EDIT')
+    BEGIN
+        IF ISNULL(OBJECT_ID('tempdb..#ISLT_ItemLeadTimeTobeUpdated'), 0) <> 0
+        DROP TABLE #ISLT_ItemLeadTimeTobeUpdated
+    
+        CREATE TABLE #ISLT_ItemLeadTimeTobeUpdated(
+        ItemCode VARCHAR(15) NOT NULL,
+        OldDftSuppCode VARCHAR(10) NULL,
+        OldDftSuppLeadTime INT NULL,
+        SuppCode VARCHAR(10) NOT NULL,
+        RecalcSuppLeadTime BIT NOT NULL,
+        RecalcItemLeadTime BIT NOT NULL,
+        DefaultFromPrevDftSupp BIT NOT NULL,
+        DefaultFromConstants INT NOT NULL,
+        QtySITReceiving INT NOT NULL,
+        QtyGRVReceiving INT NOT NULL,
+        NewLeadFromSITorGRV INT NULL,
+        NewSuppLeadTime INT NULL,
+        NewItemLeadTime INT NULL)
+
+        INSERT #ISLT_ItemLeadTimeTobeUpdated    
+        SELECT 
+            si.ItemCode, 
+            OldDftSuppCode = si.SuppCode,
+            OldDftSuppLeadTime = si.SuppItemLeadTime,
+            SuppCode = @pSuppCode,
+            RecalcSuppLeadTime = @IsSuppCodeChanged,
+            RecalcItemLeadTime = @IsDefaultSuppForItemChanged, 		 			 
+            DefaultFromPrevDftSupp = CASE WHEN ((spo.CountryCode = 'KG' AND spn.CountryCode = 'KG') OR (spo.CountryCode <> 'KG' AND spn.CountryCode <> 'KG')) THEN 1 ELSE 0 END,
+            DefaultFromConstants = CASE WHEN ((spo.CountryCode = 'KG' AND spn.CountryCode = 'KG') OR (spo.CountryCode <> 'KG' AND spn.CountryCode <> 'KG')) 
+                                    THEN 0 ELSE CASE WHEN spn.CountryCode = 'KG' THEN 1 ELSE 2 END END,
+            QtySITReceiving = 0,
+            QtyGRVReceiving = 0,
+            NewLeadFromSITorGRV = NULL,
+            NewSuppLeadTime = NULL,
+            NewItemLeadTime = NULL
+        FROM TP_SuppItem si, TC_Supp spo, TC_Supp spn
+        WHERE spn.SuppCode = @pSuppCode
+	        AND si.SuppCode = spo.SuppCode             
+            AND si.DefaultSuppForItem = 'Y'
+            AND si.ItemCode = @pItemCode	  
+    END
+
+    --***********************************************
+    -- End #SR-41050_CHN-505
+
+    BEGIN TRANSACTION
+    BEGIN TRY
+    ------------------------------------------------------------------------
+
+        IF @pDefaultSuppForItem = 1
+        BEGIN
+            UPDATE dbo.TP_SuppItem
+                SET DefaultSuppForItem = ''
+            WHERE ItemCode = @pItemCode
+                AND DefaultSuppForItem = 'Y'
+                AND VersionNo <> ISNULL(@pVersionNo, 0)
+        END
+
+    IF @pMode = 'INSERT'
+    BEGIN
+
+        INSERT INTO dbo.TP_SuppItem
+            (UserName
+            ,DateChanged
+            ,SuppCode
+            ,ItemCode
+            ,SuppItemCode
+            ,SuppItemName
+            ,SuppItemNameRu
+            ,ItemUnitCode
+            ,SuppItemLeadTime
+            ,DefaultSuppForItem
+            ,QuoteDate
+            ,QuotePrice1
+            ,QuotePrice2
+            ,[OEM]
+            ,OEMPartNumber
+            ,DepositPrice -- #SR-48650_CHN-685
+            ,SuppItemCodeClear -- (OKSH) #ITSD-00000337_CHN-00000810 
+            ,OEMClear          -- (OKSH) #ITSD-00000337_CHN-00000810 
+            )
+        VALUES
+            (SUSER_NAME()
+            ,GETDATE()
+            ,@pSuppCode
+            ,@pItemCode
+            ,@pSuppItemCode
+            ,@pSuppItemName
+            ,@pSuppItemNameRu
+            ,@pItemUnitCode
+            ,@pSuppItemLeadTime
+            ,CASE WHEN @pDefaultSuppForItem = 1 THEN 'Y' ELSE '' END
+            ,@pQuoteDate
+            ,@pQuotePrice1
+            ,@pQuotePrice2
+            ,@pOEM
+            ,@pOEMPartNumber
+            ,@pDepositPrice -- #SR-48650_CHN-685
+            ,dbo.FN_WPartNumberClear(@pSuppItemCode, DEFAULT) -- (OKSH) #ITSD-00000337_CHN-00000810
+            ,dbo.FN_WPartNumberClear(@pOEM, DEFAULT)          -- (OKSH) #ITSD-00000337_CHN-00000810
+            )
+
+    END
+
+    IF @pMode = 'EDIT'
+    BEGIN
+        
+        UPDATE dbo.TP_SuppItem
+            SET 
+                UserName = SUSER_NAME()
+                ,DateChanged = GETDATE()
+                ,SuppCode = @pSuppCode
+                ,SuppItemCode = @pSuppItemCode
+                ,SuppItemName = @pSuppItemName
+                ,SuppItemNameRu = @pSuppItemNameRu
+                ,ItemUnitCode = @pItemUnitCode
+                ,SuppItemLeadTime = @pSuppItemLeadTime
+                ,DefaultSuppForItem = CASE WHEN @pDefaultSuppForItem = 1 THEN 'Y' ELSE '' END
+                ,QuoteDate = @pQuoteDate
+                ,QuotePrice1 = @pQuotePrice1
+                ,QuotePrice2 = @pQuotePrice2
+                ,[OEM] = @pOEM
+                ,OEMPartNumber = @pOEMPartNumber
+                ,DepositPrice = @pDepositPrice -- #SR-48650_CHN-685
+                ,SuppItemCodeClear = dbo.FN_WPartNumberClear(@pSuppItemCode, DEFAULT)	-- (OKSH) #ITSD-00000337_CHN-00000810
+                ,OEMClear = dbo.FN_WPartNumberClear(@pOEM, DEFAULT)                  	-- (OKSH) #ITSD-00000337_CHN-00000810
+        WHERE VersionNo = @pVersionNo
+
+    END
+
+
+    IF @pMode = 'DELETE'
+    BEGIN
+        
+        DELETE FROM dbo.TP_SuppItem
+        WHERE VersionNo = @pVersionNo
+
+    END
+
+    -- Begin #SR-41050_CHN-505
+    --***********************************************
+    -- Пересчет времени выполнения заказа
+    IF @pMode IN ('INSERT', 'EDIT')
+    BEGIN
+        IF EXISTS (SELECT 1 
+                   FROM #ISLT_ItemLeadTimeTobeUpdated
+                   WHERE RecalcSuppLeadTime = 1 OR RecalcItemLeadTime = 1)
+          EXEC SP_WHDPSuppItemLeadTime null, null, 1
+    END
+    --***********************************************
+    -- End #SR-41050_CHN-505
+    --------------------------------------------------------------------------
+    END TRY
+    BEGIN CATCH	
+        DECLARE @MessageError NVARCHAR(1000)
+        SELECT @MessageError = N'Ошибка обработки данных. Произведен откат транзакции.' + CHAR(13) + CHAR(10) + N'Сообщение об ошибке: ' + ERROR_MESSAGE()
+
+	    IF @@TRANCOUNT > 0  
+	    ROLLBACK TRANSACTION 
+        RAISERROR (@MessageError, 18, 1) WITH SETERROR
+    END CATCH
+
+    IF @@TRANCOUNT > 0  
+    COMMIT TRANSACTION
+
+END

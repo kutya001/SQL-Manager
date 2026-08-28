@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SchemaGraph v2.0.0</title>
+    <!-- SchemaGraph Favicon -->
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Vis.js Network Local Vendor -->
+    <script type="text/javascript" src="/static/vendor/js/vis-network.min.js"></script>
+    <!-- CodeMirror 5 – SQL IDE Editor Local Vendor -->
+    <link rel="stylesheet" href="/static/vendor/css/codemirror.min.css">
+    <link rel="stylesheet" href="/static/vendor/css/dracula.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/css/styles.css?v=2.0.0">
+    <style>
+        /* ── CodeMirror IDE overrides ─────────────────────────── */
+        .ide-editor-container .CodeMirror {
+            height: 100% !important;
+            width: 100% !important;
+            background: #0c0f19 !important;
+            color: #e2e8f0 !important;
+            font-family: 'JetBrains Mono', 'Consolas', monospace !important;
+            font-size: 13px !important;
+            line-height: 1.6 !important;
+            border: none !important;
+            border-radius: 0 !important;
+        }
+        .ide-editor-container .CodeMirror-scroll {
+            min-height: 100% !important;
+        }
+        .ide-editor-container .CodeMirror-gutters {
+            background: #0a0c15 !important;
+            border-right: 1px solid rgba(255,255,255,0.06) !important;
+        }
+        .ide-editor-container .CodeMirror-linenumber {
+            color: #4a5568 !important;
+            padding: 0 8px !important;
+        }
+        .ide-editor-container .CodeMirror-cursor {
+            border-left-color: #e2e8f0 !important;
+        }
+        .ide-editor-container .CodeMirror-selected {
+            background: rgba(139, 92, 246, 0.3) !important;
+        }
+        .ide-editor-container .CodeMirror-focused .CodeMirror-selected {
+            background: rgba(139, 92, 246, 0.35) !important;
+        }
+        /* SQL keyword colours */
+        .ide-editor-container .cm-keyword   { color: #bd93f9 !important; font-weight: 600; }
+        .ide-editor-container .cm-builtin   { color: #ff79c6 !important; }
+        .ide-editor-container .cm-string    { color: #f1fa8c !important; }
+        .ide-editor-container .cm-number    { color: #ff79c6 !important; }
+        .ide-editor-container .cm-comment   { color: #6272a4 !important; font-style: italic; }
+        .ide-editor-container .cm-operator  { color: #ff79c6 !important; }
+        .ide-editor-container .cm-variable  { color: #f8f8f2 !important; }
+        .ide-editor-container .cm-variable-2 { color: #8be9fd !important; }
+        /* Scrollbar */
+        .ide-editor-container .CodeMirror-vscrollbar::-webkit-scrollbar,
+        .ide-editor-container .CodeMirror-hscrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+        .ide-editor-container .CodeMirror-vscrollbar::-webkit-scrollbar-thumb,
+        .ide-editor-container .CodeMirror-hscrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
+
+        /* active line highlight style */
+        .CodeMirror-activeline {
+            background: rgba(255, 255, 255, 0.04) !important;
+        }
+        .CodeMirror-activeline-background {
+            background: rgba(255, 255, 255, 0.04) !important;
+        }
+
+        /* match highlight style (same selected fragments) */
+        .cm-matchhighlight {
+            background-color: rgba(250, 204, 21, 0.15) !important;
+            border-bottom: 1.5px dashed rgba(250, 204, 21, 0.6) !important;
+            border-radius: 2px;
+            transition: background-color 0.15s ease;
+        }
+
+        /* block highlight style */
+        .cm-block-highlight {
+            background: rgba(139, 92, 246, 0.05) !important;
+            border-left: 2px solid var(--accent-indigo) !important;
+        }
+
+        /* sidebar analysis block highlight */
+        .active-analysis-block-highlight {
+            background: rgba(139, 92, 246, 0.15) !important;
+            border-color: var(--accent-indigo) !important;
+            box-shadow: 0 0 8px rgba(139, 92, 246, 0.25);
+        }
+
+        /* resizer collapse hover button */
+        .resizer-collapse-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 12px;
+            height: 48px;
+            background: #111827;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            color: var(--text-muted);
+            font-size: 8px;
+            user-select: none;
+            transition: all 0.15s ease;
+        }
+        .resizer-collapse-btn:hover {
+            background: var(--accent-indigo);
+            color: #ffffff;
+            border-color: var(--accent-indigo);
+        }
+
+        /* CodeMirror fold gutter styling */
+        .CodeMirror-foldgutter {
+            width: 14px;
+            cursor: pointer;
+        }
+        .CodeMirror-foldgutter-open::after {
+            content: "▾";
+            color: var(--text-muted);
+            font-size: 12px;
+            display: block;
+            text-align: center;
+        }
+        .CodeMirror-foldgutter-folded::after {
+            content: "▸";
+            color: var(--accent-indigo);
+            font-weight: bold;
+            font-size: 12px;
+            display: block;
+            text-align: center;
+        }
+    </style>
+    <!-- CodeMirror Fold Gutter CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/addon/fold/foldgutter.min.css">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <header class="top-bar">
+            <div class="active-db-info" style="display: flex; align-items: center; gap: 8px;">
+                <button id="btn-toggle-left" class="btn btn-icon btn-icon-only" title="Свернуть/Развернуть левую панель" style="display: none !important;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                </button>
+                <span class="status-indicator" id="status-dot"></span>
+                <span id="active-db-text" style="font-size: 11px; font-weight: 500;">Отключено</span>
+                <div id="selected-object-actions" class="hidden" style="display: flex; align-items: center; gap: 6px; margin-left: 15px; padding-left: 15px; border-left: 1px solid var(--border-color);">
+                    <span id="selected-object-label" style="font-size: 11px; font-weight: 600; color: var(--accent-teal);"></span>
+                    <button id="btn-show-code-details" class="btn btn-icon" title="Открыть DDL код в редакторе SQL">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                        <span>Код в SQL</span>
+                    </button>
+                    <button id="btn-show-info-details" class="btn btn-icon" title="Показать сводную информацию о связях">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                        <span>Инфо</span>
+                    </button>
+                    <button id="btn-show-data-details" class="btn btn-icon" title="Просмотр данных таблицы/представления">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line></svg>
+                        <span>Данные</span>
+                    </button>
+                    <button id="btn-write-data-details" class="btn btn-icon hidden" title="Записать данные в таблицу" style="border-color: rgba(16, 185, 129, 0.4); color: #10b981;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #10b981; vertical-align: middle;"><path d="M12 5v14M5 12h14"/></svg>
+                        <span>Записать</span>
+                    </button>
+                    <button id="btn-execute-object-details" class="btn btn-icon hidden" title="Выполнить хранилище (процедуру/функцию)" style="border-color: rgba(192, 132, 252, 0.4); color: #c084fc;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #c084fc; vertical-align: middle;"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                        <span>Запустить</span>
+                    </button>
+                    <button id="btn-call-script-details" class="btn btn-icon hidden" title="Вызвать объект в SQL-редакторе" style="border-color: rgba(14, 165, 233, 0.4); color: #38bdf8;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #38bdf8; vertical-align: middle;"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                        <span>Вызвать в SQL</span>
+                    </button>
+                    <button id="btn-open-explorer-details" class="btn btn-icon hidden" title="Показать файл в проводнике" style="border-color: rgba(236, 72, 153, 0.4); color: #ec4899;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #ec4899; vertical-align: middle;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                        <span>В проводнике</span>
+                    </button>
+                </div>
+                <!-- Blocks Highlight Toggle -->
+                <div id="block-highlight-container" class="hidden" style="display: flex; align-items: center; gap: 8px; margin-left: 15px; padding-left: 15px; border-left: 1px solid var(--border-color);">
+                    <label class="switch switch-compact">
+                        <input type="checkbox" id="toggle-block-highlight" checked>
+                        <span class="slider round"></span>
+                    </label>
+                    <span style="font-size: 10px; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Блоки</span>
+                </div>
+            </div>
+            <div class="controls-bar">
+                <!-- View Mode Selection -->
+                <div class="control-group" id="group-view-mode">
+                    <label for="select-view-mode" style="font-size: 10px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Режим:</label>
+                    <select id="select-view-mode" class="form-select select-compact">
+                        <option value="all">Все объекты</option>
+                        <option value="selected" selected>Выбранный & связи</option>
+                    </select>
+                </div>
+
+                <!-- Dependency Depth Control -->
+                <div class="control-group" id="group-depth" style="display: flex;">
+                    <label for="range-depth" style="font-size: 10px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Глубина:</label>
+                    <input type="range" id="range-depth" min="1" max="4" value="1" class="slider-depth">
+                    <span id="label-depth" style="font-family: var(--font-mono); font-size: 11px; font-weight: bold; color: var(--accent-indigo-hover);">1</span>
+                </div>
+
+                <div class="control-group" id="group-physics">
+                    <label class="switch switch-compact">
+                        <input type="checkbox" id="toggle-physics" checked>
+                        <span class="slider round"></span>
+                    </label>
+                    <span class="label-physics" style="font-size: 10px; color: var(--text-secondary); font-weight: 600;">Физика</span>
+                </div>
+                <button id="btn-fit" class="btn btn-icon" title="По размеру экрана">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+                    <span>Вписать</span>
+                </button>
+                <button id="btn-reset" class="btn btn-icon" title="Сбросить масштаб">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4v6h6"></path><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                    <span>Сброс</span>
+                </button>
+                <div class="control-separator" style="width: 1px; height: 16px; background: var(--border-color); margin: 0 4px;"></div>
+                <button id="btn-graph-back" class="btn btn-icon" title="Назад в истории объектов" disabled>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                    <span>Назад</span>
+                </button>
+                <button id="btn-graph-forward" class="btn btn-icon" title="Вперед в истории объектов" disabled>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                    <span>Вперед</span>
+                </button>
+                <button id="btn-app-history" class="btn btn-icon" title="Лог действий программы (SQLite)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span>Лог действий</span>
+                </button>
+                <button id="btn-export" class="btn btn-primary" title="Экспорт графа в PNG">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    <span>Экспорт PNG</span>
+                </button>
+                <button id="btn-show-help" class="btn btn-icon" title="Справка и документация" style="border-color: rgba(139, 92, 246, 0.4); color: #a78bfa;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #a78bfa; vertical-align: middle;"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    <span>Справка (?)</span>
+                </button>
+                <button id="btn-toggle-right" class="btn btn-icon btn-icon-only" title="Свернуть/Развернуть правую панель" style="display: none !important;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                </button>
+            </div>
+        </header>
+        <div class="main-layout">
+            <!-- Sidebar -->
+            <aside class="sidebar" id="left-sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-indigo);"><path d="M3 3v18h18"></path><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"></path></svg>
+                    <h1>SchemaGraph</h1>
+                </div>
+                <span class="badge">v2.0.0</span>
+            </div>
+
+            <!-- Sidebar Tabs -->
+            <div class="sidebar-tabs">
+                <button class="sidebar-tab active" id="btn-tab-schema">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px; vertical-align: middle;"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V19A9 3 0 0 0 21 19V5"></path><path d="M3 12A9 3 0 0 0 21 12"></path></svg>Схема
+                </button>
+                <button class="sidebar-tab" id="btn-tab-filters">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px; vertical-align: middle;"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>Фильтры
+                </button>
+                <button class="sidebar-tab" id="btn-tab-file-search">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px; vertical-align: middle;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/><line x1="9" y1="19" x2="15" y2="19"/><line x1="9" y1="11" x2="10" y2="11"/></svg>Файлы
+                </button>
+                <button class="sidebar-tab hidden" id="btn-tab-ide-analysis">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px; vertical-align: middle;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>Анализ
+                </button>
+                <button class="sidebar-tab hidden" id="btn-tab-files">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px; vertical-align: middle;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>Файлы
+                </button>
+            </div>
+
+            <div class="sidebar-scrollable">
+                <!-- Tab Pane: Schema & Connection (merged) -->
+                <div id="tab-content-schema" class="tab-pane">
+                    <!-- Connection Form -->
+                    <section class="panel connection-panel">
+                        <h2>Подключение к базе данных</h2>
+                        
+                        <div class="input-group" style="margin-bottom: 12px;">
+                            <label for="build-type">Тип СУБД</label>
+                            <select id="build-type" class="form-select">
+                                <option value="mssql" selected>MS SQL Server</option>
+                                <option value="sqlite">SQLite</option>
+                                <option value="postgresql">PostgreSQL</option>
+                                <option value="mysql">MySQL</option>
+                                <option value="oracle">Oracle</option>
+                            </select>
+                        </div>
+
+                        <div class="tabs" style="margin-bottom: 12px;">
+                            <button class="tab-btn active" id="tab-builder">Конструктор</button>
+                            <button class="tab-btn" id="tab-url">URL-строка</button>
+                        </div>
+                        
+                        <!-- Builder Tab Content -->
+                        <div class="tab-content" id="content-builder">
+                            <!-- SQLite Builder Fields -->
+                            <div id="fields-sqlite" class="builder-fields hidden">
+                                <div class="input-group">
+                                    <label for="build-sqlite-path">Путь к файлу SQLite</label>
+                                    <input type="text" id="build-sqlite-path" placeholder="например, sample_database.db" value="sample_database.db">
+                                </div>
+                            </div>
+                            
+                            <!-- MSSQL Builder Fields -->
+                            <div id="fields-mssql" class="builder-fields">
+                                <div class="input-group">
+                                    <label for="build-host">IP сервера / Хост</label>
+                                    <input type="text" id="build-host" placeholder="например, localhost" value="kgbismanast">
+                                </div>
+                                <div class="input-group">
+                                    <label for="build-port">Порт (необязательно)</label>
+                                    <input type="text" id="build-port" placeholder="По умолчанию 1433" value="">
+                                </div>
+                                <div class="input-group">
+                                    <label for="build-db">Имя базы данных</label>
+                                    <input type="text" id="build-db" placeholder="например, MyDatabase" value="">
+                                </div>
+                                <div class="input-group">
+                                    <label for="build-auth">Авторизация</label>
+                                    <select id="build-auth" class="form-select">
+                                        <option value="windows" selected>Авторизация Windows</option>
+                                        <option value="sql">Авторизация SQL Server</option>
+                                    </select>
+                                </div>
+                                
+                                <!-- SQL Auth Fields -->
+                                <div id="fields-sql-auth" class="hidden">
+                                    <div class="input-group">
+                                        <label for="build-user">Имя пользователя</label>
+                                        <input type="text" id="build-user" placeholder="например, sa" value="">
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="build-pass">Пароль</label>
+                                        <input type="password" id="build-pass" placeholder="••••••••" value="">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- URL Tab Content -->
+                        <div class="tab-content hidden" id="content-url">
+                            <div class="input-group">
+                                <label for="build-url-input">Строка подключения (URL)</label>
+                                <textarea id="build-url-input" rows="4" class="form-control" style="background: #090c15; border: 1px solid var(--border-color); color: #fff; font-family: monospace; font-size: 12px; width: 100%; border-radius: 4px; padding: 8px; resize: vertical; box-sizing: border-box;" placeholder=""></textarea>
+                                <div id="build-url-hint" style="font-size: 10px; color: var(--text-muted); margin-top: 5px; line-height: 1.4; word-break: break-word;"></div>
+                            </div>
+                        </div>
+
+                        <div class="button-row" style="margin-top: 15px;">
+                            <button id="btn-connect" class="btn btn-primary">Подключиться</button>
+                            <button id="btn-sample" class="btn btn-secondary">Демо-база</button>
+                        </div>
+                        <div id="connection-status" class="status-msg text-muted">База данных не загружена. Нажмите 'Демо-база' для старта.</div>
+                    </section>
+
+                    <!-- Scope Selection Panel (shown after connection) -->
+                    <section class="panel selection-panel hidden" id="panel-select-db-schema">
+                        <h2>Выбор области</h2>
+                        <div class="input-group">
+                            <label for="select-db">База данных</label>
+                            <select id="select-db" class="form-select"></select>
+                        </div>
+                        <div class="input-group">
+                            <label for="select-schema">Схема</label>
+                            <select id="select-schema" class="form-select"></select>
+                        </div>
+                        <button id="btn-scan" class="btn btn-primary" style="width: 100%; margin-top: 8px;">Построить граф</button>
+                        
+                        <div class="schema-terminal-title" style="margin-top: 14px; margin-bottom: 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); font-weight: 600;">Журнал построения графа</div>
+                        <div id="schema-terminal" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; height: 120px; overflow-y: auto; padding: 8px; font-family: 'Consolas', 'Courier New', monospace; font-size: 10px; color: #38bdf8; line-height: 1.4; white-space: pre-wrap; word-break: break-all; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);">Ожидание запуска...</div>
+                    </section>
+
+                    <!-- Graph Tuning Panel (Physics Forces - shown after connection) -->
+                    <section class="panel tuning-panel hidden" id="panel-tuning">
+                        <h2>Настройка графа</h2>
+                        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 5px;">
+                            <div class="tuning-group" style="display: flex; flex-direction: column; gap: 4px;">
+                                <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary);">
+                                    <span>Gravity (Притяжение)</span>
+                                    <span id="val-gravity">-200</span>
+                                </div>
+                                <input type="range" id="tuning-gravity" min="-200" max="-10" value="-200" style="accent-color: var(--accent-indigo); cursor: pointer;">
+                            </div>
+                            
+                            <div class="tuning-group" style="display: flex; flex-direction: column; gap: 4px;">
+                                <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary);">
+                                    <span>Link Distance (Длина)</span>
+                                    <span id="val-distance">50</span>
+                                </div>
+                                <input type="range" id="tuning-distance" min="50" max="300" value="50" style="accent-color: var(--accent-indigo); cursor: pointer;">
+                            </div>
+                            
+                            <div class="tuning-group" style="display: flex; flex-direction: column; gap: 4px;">
+                                <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary);">
+                                    <span>Link Strength (Сила)</span>
+                                    <span id="val-strength">0.01</span>
+                                </div>
+                                <input type="range" id="tuning-strength" min="0.01" max="0.2" step="0.01" value="0.01" style="accent-color: var(--accent-indigo); cursor: pointer;">
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Tab Pane: File Search Matches (added) -->
+                <div id="tab-content-file-search" class="tab-pane hidden">
+                    <section class="panel file-search-panel">
+                        <h2>Совпадения по файлам</h2>
+                        <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;">Поиск вхождения объектов базы данных (таблиц, хранимых процедур, представлений, функций) в файлах исходного кода проекта с привязкой к модулям.</p>
+                        
+                        <div class="input-group" style="margin-bottom: 12px;">
+                            <label class="switch-container" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                <label class="switch switch-compact">
+                                    <input type="checkbox" id="fs-is-enabled">
+                                    <span class="slider round"></span>
+                                </label>
+                                <span style="font-size: 12px; font-weight: bold; color: var(--text-primary);">Включить поиск в файлах</span>
+                            </label>
+                        </div>
+                        
+                        <div class="input-group" style="margin-bottom: 12px;">
+                            <label for="fs-scan-dir">Папка с исходным кодом</label>
+                            <div style="display: flex; gap: 6px;">
+                                <input type="text" id="fs-scan-dir" placeholder="S:\MyProjectsSource" class="form-input" style="flex-grow: 1; font-size: 11px;">
+                                <button id="btn-fs-select-dir" class="btn btn-secondary" style="padding: 0 8px; font-size: 11px; height: auto;" title="Выбрать папку на диске">Обзор</button>
+                            </div>
+                        </div>
+                        
+                        <div class="input-group" style="margin-bottom: 12px;">
+                            <label for="fs-file-extensions">Искомые расширения файлов</label>
+                            <input type="text" id="fs-file-extensions" placeholder=".pas,.dfm,.cs,.xaml,.sql" class="form-input" style="font-size: 11px;">
+                            <span style="font-size: 9px; color: var(--text-muted);">Через запятую</span>
+                        </div>
+                        
+                        <div class="input-group" style="margin-bottom: 15px;">
+                            <label for="fs-exclude-dirs">Исключить папки (через запятую)</label>
+                            <input type="text" id="fs-exclude-dirs" placeholder=".git,bin,obj,__history,backup" class="form-input" style="font-size: 11px;">
+                        </div>
+                        
+                        <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                            <button id="btn-fs-save" class="btn btn-secondary" style="flex: 1; padding: 8px 10px; font-size: 12px; font-weight: 600;">
+                                Сохранить
+                            </button>
+                            <button id="btn-fs-scan" class="btn btn-primary" style="flex: 1; padding: 8px 10px; font-size: 12px; font-weight: 600;">
+                                Сканировать
+                            </button>
+                        </div>
+                        
+                        <div class="fs-terminal-title" style="margin-top: 16px; margin-bottom: 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); font-weight: 600;">Терминал сканирования</div>
+                        <div id="fs-terminal" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; height: 150px; overflow-y: auto; padding: 8px; font-family: 'Consolas', 'Courier New', monospace; font-size: 10px; color: #10b981; line-height: 1.4; white-space: pre-wrap; word-break: break-all; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);">Ожидание запуска...</div>
+                    </section>
+                </div>
+
+                <!-- Tab Pane: Filters (separated) -->
+                <div id="tab-content-filters" class="tab-pane hidden">
+                    <!-- Object Filters Panel (shown after scan) -->
+                    <section class="panel filters-panel hidden" id="panel-filters">
+                        <h2>Фильтры объектов</h2>
+                        <div class="filters-grid">
+                            <div class="filter-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="filter-tables" checked>
+                                    <span class="slider round"></span>
+                                </label>
+                                <span class="filter-label" style="display: inline-flex; align-items: center; gap: 6px;">
+                                    Таблицы <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-grid"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                                </span>
+                            </div>
+                            <div class="filter-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="filter-views" checked>
+                                    <span class="slider round"></span>
+                                </label>
+                                <span class="filter-label" style="display: inline-flex; align-items: center; gap: 6px;">
+                                    Представления <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-eye"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                </span>
+                            </div>
+                            <div class="filter-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="filter-procedures" checked>
+                                    <span class="slider round"></span>
+                                </label>
+                                <span class="filter-label" style="display: inline-flex; align-items: center; gap: 6px;">
+                                    Процедуры <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-settings"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                                </span>
+                            </div>
+                            <div class="filter-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="filter-functions" checked>
+                                    <span class="slider round"></span>
+                                </label>
+                                <span class="filter-label" style="display: inline-flex; align-items: center; gap: 6px;">
+                                    Функции <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-activity"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                                </span>
+                            </div>
+                            <div class="filter-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="filter-triggers" checked>
+                                    <span class="slider round"></span>
+                                </label>
+                                <span class="filter-label" style="display: inline-flex; align-items: center; gap: 6px;">
+                                    Триггеры <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-zap"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                                </span>
+                            </div>
+                            <div class="filter-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="filter-indexes" checked>
+                                    <span class="slider round"></span>
+                                </label>
+                                <span class="filter-label" style="display: inline-flex; align-items: center; gap: 6px;">
+                                    Индексы <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-key"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
+                                </span>
+                            </div>
+                            <div class="filter-control">
+                                <label class="switch">
+                                    <input type="checkbox" id="filter-files" checked>
+                                    <span class="slider round"></span>
+                                </label>
+                                <span class="filter-label" style="display: inline-flex; align-items: center; gap: 6px;">
+                                    Файлы <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-file" style="color: #ec4899;"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>
+                                </span>
+                            </div>
+                            <div id="file-extensions-subfilters" style="margin-left: 28px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px; border-left: 2px solid rgba(236, 72, 153, 0.3); padding-left: 8px; margin-bottom: 8px;">
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Table/Object Details Panel -->
+                    <section class="panel details-panel collapsed" id="details-panel">
+                        <div class="details-header">
+                            <h2 id="details-title">Имя объекта</h2>
+                            <button id="close-details" class="btn-close" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px; border: none; background: transparent; cursor: pointer; color: var(--text-muted);">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                            </button>
+                        </div>
+                        
+                        <!-- Tabs for Columns vs Dependencies -->
+                        <div class="tabs" style="margin-bottom: 10px; border-bottom: 1px solid var(--border-color); display: flex; gap: 5px;">
+                            <button class="tab-btn active" id="tab-cols" style="padding: 4px 8px; font-size: 12px;">Свойства</button>
+                            <button class="tab-btn" id="tab-deps" style="padding: 4px 8px; font-size: 12px;">Связи</button>
+                        </div>
+                        
+                        <div class="details-content" id="details-body">
+                            <!-- Columns Tab Content -->
+                            <div id="pane-cols">
+                                <table class="columns-table" id="details-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Имя</th>
+                                            <th>Тип</th>
+                                            <th>Ключи</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="columns-body"></tbody>
+                                </table>
+                                <div id="details-simple" class="hidden" style="font-size: 13px; line-height: 1.5; color: var(--text-secondary);"></div>
+                            </div>
+                            
+                            <!-- Dependencies Tab Content -->
+                            <div id="pane-deps" class="hidden" style="display: flex; flex-direction: column; gap: 15px;">
+                                <!-- 1. ObjectInfo -->
+                                <div class="dep-block">
+                                    <h3 style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Сведения об объекте</h3>
+                                    <div class="dep-card" id="dep-object-info" style="background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); padding: 10px; border-radius: 6px; font-size: 12px; line-height: 1.5; font-family: var(--font-sans);">
+                                        <!-- filled dynamically -->
+                                    </div>
+                                </div>
+                                
+                                <!-- 2. IncomingDependencies -->
+                                <div class="dep-block">
+                                    <h3 style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Входящие связи <span class="badge" id="badge-inc-count">0</span></h3>
+                                    <ul class="dep-list" id="dep-incoming" style="list-style: none; padding: 0;"></ul>
+                                </div>
+                                
+                                <!-- 3. OutgoingDependencies -->
+                                <div class="dep-block">
+                                    <h3 style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Исходящие связи <span class="badge" id="badge-out-count">0</span></h3>
+                                    <ul class="dep-list" id="dep-outgoing" style="list-style: none; padding: 0;"></ul>
+                                </div>
+                                
+                                <!-- 4. ForeignKeys -->
+                                <div class="dep-block">
+                                    <h3 style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Внешние ключи <span class="badge" id="badge-fk-count">0</span></h3>
+                                    <ul class="dep-list" id="dep-fks" style="list-style: none; padding: 0;"></ul>
+                                </div>
+                                
+                                <!-- 5. Triggers -->
+                                <div class="dep-block">
+                                    <h3 style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Триггеры <span class="badge" id="badge-trig-count">0</span></h3>
+                                    <ul class="dep-list" id="dep-triggers" style="list-style: none; padding: 0;"></ul>
+                                </div>
+                                
+                                <!-- 6. Synonyms -->
+                                <div class="dep-block">
+                                    <h3 style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Синонимы <span class="badge" id="badge-syn-count">0</span></h3>
+                                    <ul class="dep-list" id="dep-synonyms" style="list-style: none; padding: 0;"></ul>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Details Placeholder when no object is selected -->
+                    <div id="details-placeholder" class="sidebar-placeholder" style="flex-grow: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 40px 20px;">
+                        <div class="placeholder-icon" style="opacity: 0.5; margin-bottom: 12px; color: var(--text-muted);">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                        </div>
+                        <p style="font-size: 13px; color: var(--text-muted); text-align: center; max-width: 220px; line-height: 1.4;">Выберите объект на графе для просмотра его свойств и связей.</p>
+                    </div>
+
+                    <!-- Placeholder before scan -->
+                    <div id="filters-placeholder" class="sidebar-placeholder" style="flex-grow: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+                        <div class="placeholder-icon" style="opacity: 0.5; margin-bottom: 12px; color: var(--text-muted);">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        </div>
+                        <p>Выполните сканирование схемы на вкладке "Схема" для фильтрации объектов.</p>
+                    </div>
+                </div>
+
+                <!-- IDE Mode Script Analysis Panel -->
+                <div id="tab-content-ide-analysis" class="tab-pane hidden">
+                        <div style="padding: 12px 15px; border-bottom: 1px solid var(--border-color);">
+                            <div style="font-size: 10px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.8px; margin-bottom: 8px;">Анализ скрипта</div>
+                            <button id="btn-analyze-script" class="btn btn-primary" style="width: 100%; padding: 5px 10px; font-size: 12px;">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 5px; vertical-align: middle;"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                                Анализировать
+                            </button>
+                        </div>
+                        <div id="script-analysis-content" style="overflow-y: auto; flex-grow: 1; padding: 10px 15px;">
+                            <div id="script-analysis-placeholder" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 10px; text-align: center;">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); opacity: 0.5; margin-bottom: 10px;"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                                <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">Откройте SQL-скрипт и нажмите «Анализировать» для разбора объектов, таблиц и переменных.</p>
+                            </div>
+                            <div id="script-analysis-result" class="hidden" style="display: flex; flex-direction: column; gap: 10px;"></div>
+                        </div>
+                    </div>
+
+                    <!-- IDE Mode Files Explorer Panel -->
+                    <div id="tab-content-files" class="tab-pane hidden" style="display: flex; flex-direction: column; height: 100%; overflow: hidden;">
+                        <div style="padding: 10px 15px; border-bottom: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 8px;">
+                            <div style="display: flex; align-items: center; justify-content: space-between;">
+                                <div style="font-size: 10px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.8px;">Скрипты и Файлы</div>
+                                <button id="btn-select-scripts-dir" class="btn btn-icon" title="Выбрать папку хранения" style="padding: 3px 6px; font-size: 11px;">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: middle;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>Выбрать папку
+                                </button>
+                            </div>
+                            <div id="current-scripts-dir-container" class="hidden" style="font-size: 10px; color: var(--text-muted); word-break: break-all; background: rgba(0,0,0,0.2); padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border-color);">
+                                <span>Папка:</span> <strong id="current-scripts-dir-text" style="color: var(--accent-indigo);"></strong>
+                            </div>
+                            <div id="file-manager-toolbar" class="hidden" style="display: flex; gap: 4px; align-items: center; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.03); padding-top: 6px;">
+                                <div style="display: flex; gap: 4px;">
+                                    <button id="btn-create-file" class="btn btn-icon btn-icon-only" title="Новый файл SQL" style="width: 24px; height: 24px;">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+                                    </button>
+                                    <button id="btn-create-folder" class="btn btn-icon btn-icon-only" title="Новая папка" style="width: 24px; height: 24px;">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path><line x1="12" y1="14" x2="12" y2="8"></line><line x1="9" y1="11" x2="15" y2="11"></line></svg>
+                                    </button>
+                                    <button id="btn-diff-files" class="btn btn-icon" title="Анализ различий (Diff)" style="padding: 2px 6px; font-size: 11px; height: 24px; display: inline-flex; align-items: center; gap: 4px;">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"></path><path d="M8 21H3v-5"></path><path d="M12 12L21 3"></path><path d="M12 12l-9 9"></path></svg>Сравнить
+                                    </button>
+                                </div>
+                                <button id="btn-folder-history" class="btn btn-icon" title="История изменений папки" style="padding: 2px 6px; font-size: 11px; height: 24px;">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>История
+                                </button>
+                        </div>
+                        <!-- Active File Actions (Save/Revert) -->
+                        <div id="file-buffer-actions" class="hidden" style="margin: 0 15px 8px 15px; padding: 6px 10px; background: rgba(139, 92, 246, 0.05); border: 1px dashed var(--accent-indigo); border-radius: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                            <span id="file-buffer-name" style="font-size: 11px; font-weight: 600; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px;">файл</span>
+                            <div style="display: flex; gap: 4px;">
+                                <button id="btn-sidebar-save" class="btn btn-primary" style="padding: 2px 6px; font-size: 10px; background: var(--accent-indigo) !important; color: #fff !important; border: none !important;" title="Сохранить изменения на диск (Ctrl+S)">Сохранить</button>
+                                <button id="btn-sidebar-revert" class="btn btn-secondary" style="padding: 2px 6px; font-size: 10px;" title="Отменить все несохраненные изменения">Отменить</button>
+                            </div>
+                        </div>
+                        <div id="files-tree-container" style="overflow-y: auto; flex-grow: 1; padding: 10px 15px; font-size: 12px;">
+                            <div id="files-placeholder" style="color: var(--text-muted); font-style: italic; text-align: center; padding-top: 30px;">
+                                Папка не выбрана. Выберите папку со скриптами выше для начала работы.
+                            </div>
+                            <ul id="files-tree-root" class="files-tree" style="list-style: none; padding: 0; margin: 0;"></ul>
+                        </div>
+                    </div>
+
+            </div>
+        </aside>
+
+        <!-- Left Sidebar Resizer -->
+        <div id="left-resizer" class="resizer horizontal-resizer" style="position: relative;">
+            <div id="btn-collapse-left" class="resizer-collapse-btn" style="left: -4px;" title="Свернуть/развернуть левую панель">◀</div>
+        </div>
+
+        <!-- Main Workspace -->
+        <main class="main-content">
+            <!-- Workspace Tabs -->
+            <div class="workspace-tabs" style="display: flex; background: rgba(11, 13, 19, 0.4); border-bottom: 1px solid var(--border-color); padding: 5px 15px 0 15px; gap: 8px; z-index: 4;">
+                <button class="workspace-tab active" id="btn-workspace-schema" style="background: transparent; border: none; color: var(--text-primary); padding: 10px 16px; font-family: var(--font-sans); font-size: 12px; font-weight: 600; cursor: pointer; border-bottom: 2px solid var(--accent-indigo); transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-indigo);"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V19A9 3 0 0 0 21 19V5"></path><path d="M3 12A9 3 0 0 0 21 12"></path></svg>Схема БД
+                </button>
+                <button class="workspace-tab" id="btn-workspace-ide" style="background: transparent; border: none; color: var(--text-muted); padding: 10px 16px; font-family: var(--font-sans); font-size: 12px; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #c084fc;"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>SQL IDE Редактор
+                </button>
+                <button class="workspace-tab" id="btn-workspace-erd" style="background: transparent; border: none; color: var(--text-muted); padding: 10px 16px; font-family: var(--font-sans); font-size: 12px; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #ec4899; vertical-align: middle;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                    <span>ERD Диаграмма</span>
+                </button>
+            </div>
+
+            <!-- Split Layout Container -->
+            <div id="workspace-split-container" style="flex-grow: 1; display: flex; flex-direction: column; height: calc(100% - 38px); overflow: hidden; position: relative; width: 100%;">
+                <!-- Graph Canvas Container -->
+                <div class="canvas-container" id="workspace-schema-view" style="flex-grow: 1; height: 100%; position: relative; width: 100%;">
+                    <div id="network-canvas"></div>
+                    
+                    <!-- Overlay messages (scanning, placeholder) -->
+                    <div id="canvas-overlay" class="overlay">
+                        <div class="overlay-card">
+                            <div class="overlay-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-teal);"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                            </div>
+                            <h3>Визуализатор схемы БД</h3>
+                            <p>Сгенерируйте демонстрационную базу данных или введите путь к вашей БД для построения интерактивного графа связей.</p>
+                            <button id="btn-overlay-sample" class="btn btn-primary">Демонстрационная SQLite</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Workspace Split Resizer (between graph and editor in split mode) -->
+                <div id="workspace-layout-split-resizer" class="resizer" style="display: none; background: rgba(0,0,0,0.5); z-index: 100;"></div>
+
+                <!-- SQL IDE view container -->
+                <div class="ide-view-container hidden" id="workspace-ide-view" style="flex-grow: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; background: #080a0f; width: 100%;">
+                <!-- Toolbar -->
+                <div class="ide-toolbar" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; border-bottom: 1px solid var(--border-color); background: rgba(18, 22, 33, 0.2);">
+                    <div style="display: flex; gap: 8px;">
+                        <button id="btn-ide-run" class="btn btn-primary" style="padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                            <span>Выполнить</span>
+                        </button>
+                        <button id="btn-ide-plan" class="btn btn-secondary" style="padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-indigo); vertical-align: middle;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line></svg>
+                            <span>План запроса</span>
+                        </button>
+                        <button id="btn-ide-clear" class="btn btn-secondary" style="padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); vertical-align: middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                            <span>Очистить</span>
+                        </button>
+                        <button id="btn-ide-undo" class="btn btn-secondary" style="padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;" title="Отменить последнее изменение (Ctrl+Z)">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #fbbf24; vertical-align: middle;"><path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path></svg>
+                            <span>Отменить</span>
+                        </button>
+                        <button id="btn-ide-redo" class="btn btn-secondary" style="padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;" title="Вернуть отмененное изменение (Ctrl+Y)">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #fbbf24; vertical-align: middle;"><path d="M21 7v6h-6"></path><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"></path></svg>
+                            <span>Вернуть</span>
+                        </button>
+                        <button id="btn-ide-toggle-panel" class="btn btn-secondary" style="padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;" title="Показать/скрыть нижнюю панель результатов">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #10b981; vertical-align: middle;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="15" x2="21" y2="15"></line></svg>
+                            <span>Панель</span>
+                        </button>
+                        <button id="btn-ide-toggle-minimap" class="btn btn-secondary" style="padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;" title="Показать/скрыть миникарту кода">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #6366f1; vertical-align: middle;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+                            <span>Карта</span>
+                        </button>
+                        <button id="btn-ide-save-as-custom" class="btn btn-secondary" style="padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px; border-color: rgba(167, 139, 250, 0.4); color: #c4b5fd;" title="Сохранить текущий SQL в 'Мои скрипты' (локальная SQLite БД)">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #a78bfa; vertical-align: middle;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                            <span>В Мои скрипты</span>
+                        </button>
+                    </div>
+                    <span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">
+                        Подсказка: Ctrl + Enter для выполнения
+                    </span>
+                </div>
+                
+                <!-- IDE Editor Panel -->
+                <div class="ide-editor-panel" id="ide-editor-subpanel" style="flex-grow: 1; flex-basis: 100%; min-height: 100px; position: relative;">
+                    <div class="ide-editor-container" style="position: absolute; top: 12px; left: 12px; right: 12px; bottom: 12px; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column;">
+                        <!-- Editor Tabs -->
+                        <div id="ide-editor-tabs" style="display: flex; background: rgba(18,22,33,0.5); border-bottom: 1px solid var(--border-color); overflow-x: auto; flex-shrink: 0; min-height: 30px; align-items: center; padding: 0 4px; gap: 4px;">
+                            <div id="btn-create-tab" style="padding: 4px 8px; cursor: pointer; color: var(--text-muted); display: inline-flex; align-items: center;" title="Открыть новый временный скрипт">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </div>
+                        </div>
+                        
+                        <!-- CodeMirror 5 will be initialised here by initSQLIDEDevelopments() -->
+                        <div id="ide-codemirror-host" style="flex: 1; overflow: hidden; position: relative;"></div>
+                        
+                        <!-- Code Minimap Overlay -->
+                        <div id="ide-minimap-container" style="position: absolute; right: 4px; top: 34px; bottom: 4px; width: 110px; background: rgba(10, 13, 20, 0.7); backdrop-filter: blur(4px); border: 1px solid var(--border-color); z-index: 100; display: flex; flex-direction: column; overflow: hidden; border-radius: 4px; box-shadow: -2px 0 8px rgba(0,0,0,0.5); transition: opacity 0.2s;">
+                            <div id="ide-minimap-header" style="padding: 4px; background: rgba(0,0,0,0.3); display: flex; gap: 4px; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); font-size: 8px; user-select: none;">
+                                <span style="color: var(--text-muted); font-size: 8px; padding-left: 4px; font-weight: 700; letter-spacing: 0.5px;">MINIMAP</span>
+                                <div style="display: flex; gap: 2px;">
+                                    <button id="btn-minimap-zoom-in" class="btn-close" style="width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; padding: 0; border: none; background: transparent; cursor: pointer; color: var(--text-muted);" title="Увеличить">+</button>
+                                    <button id="btn-minimap-zoom-out" class="btn-close" style="width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; padding: 0; border: none; background: transparent; cursor: pointer; color: var(--text-muted);" title="Уменьшить">-</button>
+                                    <button id="btn-minimap-toggle" class="btn-close" style="width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; padding: 0; border: none; background: transparent; cursor: pointer; color: var(--text-muted);" title="Скрыть карту">×</button>
+                                </div>
+                            </div>
+                            <div style="flex: 1; position: relative; overflow: hidden;">
+                                <div id="ide-minimap-viewport" style="position: absolute; left: 0; right: 0; background: rgba(139, 92, 246, 0.15); border-top: 1px solid var(--accent-indigo); border-bottom: 1px solid var(--accent-indigo); cursor: grab; z-index: 122;"></div>
+                                <div id="ide-minimap-content" style="position: absolute; top: 0; left: 0; right: 0; font-family: monospace; font-size: 3px; line-height: 3px; color: rgba(255,255,255,0.3); white-space: pre; padding: 4px; user-select: none; pointer-events: none; transform-origin: top left;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- IDE Vertical Split Resizer -->
+                <div id="ide-split-resizer" class="resizer vertical-resizer" style="height: 6px; background: rgba(0,0,0,0.4); border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); cursor: row-resize; z-index: 10; flex-shrink: 0; display: none;"></div>
+                
+                <!-- IDE Bottom Panel -->
+                <div class="ide-results-panel" id="ide-results-subpanel" style="flex-basis: 0%; min-height: 150px; display: none; flex-direction: column; overflow: hidden; background: #07090e;">
+                    <div class="tabs ide-results-tabs" style="display: flex; gap: 5px; border-bottom: 1px solid var(--border-color); background: rgba(18,22,33,0.3); padding: 5px 15px 0 15px;">
+                        <button class="tab-btn active" id="tab-ide-results" style="padding: 6px 12px; font-size: 12px;">Результаты</button>
+                        <button class="tab-btn" id="tab-ide-vis-plan" style="padding: 6px 12px; font-size: 12px;">План (Интерактивный)</button>
+                        <button class="tab-btn" id="tab-ide-text-plan" style="padding: 6px 12px; font-size: 12px;">План (Текст)</button>
+                        <button class="tab-btn" id="tab-ide-analysis" style="padding: 6px 12px; font-size: 12px;">Диагностика</button>
+                    </div>
+                    
+                    <div class="ide-results-content" style="flex-grow: 1; display: flex; flex-direction: column; overflow: hidden; position: relative;">
+                        <!-- Tab 1: Grid Results -->
+                        <div id="ide-pane-results" class="tab-pane-ide" style="display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden;">
+                            <div class="ide-grid-toolbar" style="display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: rgba(255,255,255,0.01); border-bottom: 1px solid rgba(255,255,255,0.04);">
+                                <div style="display: flex; align-items: center; gap: 12px;">
+                                    <span id="ide-row-count" style="font-size: 11px; color: var(--text-secondary);">Строк загружено: 0</span>
+                                    <div style="display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-secondary); cursor: pointer;">
+                                        <input type="checkbox" id="chk-ide-limit-rows" checked style="cursor: pointer;" />
+                                        <label for="chk-ide-limit-rows" style="cursor: pointer; user-select: none;">Лимит 10 000 строк</label>
+                                    </div>
+                                </div>
+                                
+                                <div id="ide-pagination-controls" class="hidden" style="display: flex; align-items: center; gap: 8px; font-size: 11px;">
+                                    <button id="btn-ide-page-first" class="btn btn-secondary btn-compact" style="padding: 1px 6px; height: 22px; line-height: 20px; font-weight: bold; cursor: pointer;" title="Первая страница">&lt;&lt;</button>
+                                    <button id="btn-ide-page-prev" class="btn btn-secondary btn-compact" style="padding: 1px 6px; height: 22px; line-height: 20px; font-weight: bold; cursor: pointer;" title="Предыдущая страница">&lt;</button>
+                                    <span id="ide-page-info" style="color: var(--text-primary); font-weight: 600; min-width: 100px; text-align: center;">Страница 1 из 1</span>
+                                    <button id="btn-ide-page-next" class="btn btn-secondary btn-compact" style="padding: 1px 6px; height: 22px; line-height: 20px; font-weight: bold; cursor: pointer;" title="Следующая страница">&gt;</button>
+                                    <button id="btn-ide-page-last" class="btn btn-secondary btn-compact" style="padding: 1px 6px; height: 22px; line-height: 20px; font-weight: bold; cursor: pointer;" title="Последняя страница">&gt;&gt;</button>
+                                    <select id="select-ide-page-size" class="form-select select-compact" style="width: 100px; height: 22px; padding: 1px 4px; font-size: 11px; background:#0c0f17; border-color:var(--border-color); color:#fff; border-radius:4px; cursor: pointer;">
+                                        <option value="100">100 / стр</option>
+                                        <option value="500">500 / стр</option>
+                                        <option value="1000" selected>1000 / стр</option>
+                                        <option value="5000">5000 / стр</option>
+                                    </select>
+                                </div>
+                                
+                                <button id="btn-ide-export-csv" class="btn btn-secondary hidden" style="padding: 3px 8px; font-size: 10px; height: auto;">
+                                    Экспорт CSV
+                                </button>
+                            </div>
+                            <div class="data-table-container" style="flex-grow: 1; overflow: auto; width: 100%;">
+                                <table id="ide-data-table" class="data-table" style="width: 100%;">
+                                    <thead id="ide-table-head"></thead>
+                                    <tbody id="ide-table-body">
+                                        <tr>
+                                            <td style="text-align: center; padding: 40px; color: var(--text-muted); font-style: italic;">
+                                                Введите запрос и нажмите "Выполнить" (или Ctrl + Enter)
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <!-- Tab 2: Visual Explain Plan -->
+                        <div id="ide-pane-vis-plan" class="tab-pane-ide hidden" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; overflow: hidden;">
+                            <div class="vis-plan-toolbar" style="position: absolute; top: 12px; right: 12px; z-index: 15; display: flex; gap: 8px;">
+                                <button id="btn-vis-plan-fullscreen" class="btn btn-secondary" style="padding: 6px 10px; font-size: 11px; height: auto; display: flex; align-items: center; gap: 4px; background: rgba(18,22,33,0.85); border: 1px solid var(--border-color); color: var(--text-primary);" title="На весь экран">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:2px;"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                                    <span>На весь экран</span>
+                                </button>
+                            </div>
+                            <div id="ide-vis-plan-canvas" style="width: 100%; height: 100%; min-height: 200px;"></div>
+                            <div id="ide-vis-plan-placeholder" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-style: italic; background: rgba(7,9,14,0.95); z-index: 10;">
+                                Нажмите кнопку "План запроса" для генерации интерактивной схемы
+                            </div>
+                        </div>
+                        
+                        <!-- Tab 3: Text Explain Plan -->
+                        <div id="ide-pane-text-plan" class="tab-pane-ide hidden" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column;">
+                            <div style="display: flex; justify-content: flex-end; margin-bottom: 8px; flex-shrink: 0;">
+                                <button id="btn-copy-text-plan" class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; height: auto; display: flex; align-items: center; gap: 4px;" title="Копировать в буфер обмена">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                    <span>Копировать всё</span>
+                                </button>
+                            </div>
+                            <pre id="ide-text-plan-block" style="margin: 0; padding: 12px; color: #a5b4fc; font-family: var(--font-mono); font-size: 11px; white-space: pre; background: rgba(0,0,0,0.2); border-radius: 4px; border: 1px solid var(--border-color); flex-grow: 1; overflow: auto;"></pre>
+                        </div>
+                        
+                        <!-- Tab 4: Diagnostics Recommendations -->
+                        <div id="ide-pane-analysis" class="tab-pane-ide hidden" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow-y: auto; padding: 15px;">
+                            <div id="ide-analysis-placeholder" style="color: var(--text-muted); font-style: italic; text-align: center; padding-top: 30px;">
+                                Анализ и диагностика будут доступны после генерации плана запроса
+                            </div>
+                            <div id="ide-analysis-content" class="hidden" style="display: flex; flex-direction: column; gap: 12px;">
+                                <!-- Will be filled dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- ERD Diagram view container -->
+                <div class="erd-view-container hidden" id="workspace-erd-view" style="flex-grow: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; background: #080a0f; width: 100%; position: relative;">
+                    <!-- ERD Toolbar -->
+                    <div class="erd-toolbar" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 10px 15px; border-bottom: 1px solid var(--border-color); background: rgba(18, 22, 33, 0.2); gap: 10px; z-index: 5;">
+                        <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <span style="font-size: 11px; color: var(--text-muted);">Вид:</span>
+                                <div class="segmented-control" style="display: flex; background: rgba(255,255,255,0.05); padding: 2px; border-radius: 6px; border: 1px solid var(--border-color);">
+                                    <button id="btn-erd-view-detailed" class="btn btn-sm active" style="padding: 3px 10px; font-size: 10px; border-radius: 4px; border: none; font-weight: 500; cursor: pointer;">Подробно</button>
+                                    <button id="btn-erd-view-compact" class="btn btn-sm" style="padding: 3px 10px; font-size: 10px; border-radius: 4px; border: none; font-weight: 500; cursor: pointer; background: transparent; color: var(--text-muted);">Компактно</button>
+                                </div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span style="font-size: 11px; color: var(--text-muted);">Глубина:</span>
+                                <input type="range" id="erd-depth-range" min="1" max="5" value="1" style="width: 80px; accent-color: #ec4899; cursor: pointer;"/>
+                                <span id="erd-depth-label" style="font-size: 11px; font-weight: 600; color: #ec4899; min-width: 10px;">1</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 12px; border-left: 1px solid var(--border-color); padding-left: 12px;">
+                                <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; color: var(--text-secondary);">
+                                    <input type="checkbox" id="erd-filter-tables" checked style="accent-color: #38bdf8; cursor: pointer;"/> Таблицы
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; color: var(--text-secondary);">
+                                    <input type="checkbox" id="erd-filter-views" checked style="accent-color: #06b6d4; cursor: pointer;"/> Вью
+                                </label>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div class="btn-group" style="display: flex; gap: 2px;">
+                                <button id="btn-erd-zoom-in" class="btn btn-secondary btn-sm" title="Увеличить" style="padding: 4px 8px; font-size: 11px;">+</button>
+                                <button id="btn-erd-zoom-out" class="btn btn-secondary btn-sm" title="Уменьшить" style="padding: 4px 8px; font-size: 11px;">-</button>
+                                <button id="btn-erd-zoom-reset" class="btn btn-secondary btn-sm" title="Сбросить масштаб" style="padding: 4px 8px; font-size: 11px;">100%</button>
+                                <button id="btn-erd-zoom-fit" class="btn btn-secondary btn-sm" title="Вписать в экран" style="padding: 4px 8px; font-size: 11px;">Вписать</button>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 6px; border-left: 1px solid var(--border-color); padding-left: 8px;">
+                                <span style="font-size: 11px; color: var(--text-muted);">Фокус:</span>
+                                <select id="erd-focus-select" class="form-control" style="padding: 3px 6px; font-size: 11px; background: #0b0d13; border: 1px solid var(--border-color); color: #fff; border-radius: 4px; max-width: 160px; cursor: pointer;">
+                                    <option value="">-- Выберите --</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- ERD Canvas Area -->
+                    <div id="erd-canvas-container" style="flex-grow: 1; overflow: hidden; position: relative; width: 100%; height: 100%; cursor: grab; user-select: none;">
+                        <div id="erd-board" style="position: absolute; top: 0; left: 0; width: 5000px; height: 5000px; transform-origin: 0 0; transition: transform 0.1s ease-out; will-change: transform;">
+                            <!-- SVG overlay for drawing wires -->
+                            <svg id="erd-svg-overlay" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 1;">
+                                <defs>
+                                    <marker id="erd-arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                        <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#8b5cf6" />
+                                    </marker>
+                                    <marker id="erd-circle" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                                        <circle cx="5" cy="5" r="3" fill="#64748b" />
+                                    </marker>
+                                    <marker id="erd-crow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                                        <path d="M 0 1 L 8 5 L 0 9 M 8 1 L 8 9" fill="none" stroke="#ec4899" stroke-width="1.5" />
+                                    </marker>
+                                    <marker id="erd-one" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                        <path d="M 5 1 L 5 9 M 8 1 L 8 9" fill="none" stroke="#38bdf8" stroke-width="1.5" />
+                                    </marker>
+                                </defs>
+                            </svg>
+                            <!-- ERD nodes will be rendered dynamically here -->
+                        </div>
+                    </div>
+                </div>
+            </div> <!-- Close workspace-split-container -->
+        </main>
+
+        <!-- Right Sidebar Resizer -->
+        <div id="right-resizer" class="resizer horizontal-resizer hidden" style="position: relative;">
+            <div id="btn-collapse-right" class="resizer-collapse-btn" style="left: -4px;" title="Свернуть/развернуть правую панель">▶</div>
+        </div>
+        
+        <!-- Right Sidebar (Objects Explorer) -->
+        <aside class="sidebar right-sidebar hidden" id="panel-objects" style="display: flex; flex-direction: column; border-left: 1px solid var(--border-color); border-right: none;">
+            <div class="sidebar-header" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                <div class="logo">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="icon" style="color: var(--accent-indigo);"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <h1>Проводник</h1>
+                </div>
+                <button id="btn-reset-explorer" class="btn btn-secondary" style="padding: 4px 10px; font-size: 11px; height: auto;" title="Сбросить выделенный объект и очистить фильтры">
+                    Сбросить
+                </button>
+            </div>
+            <div class="panel" style="border-bottom: none; padding: 15px;">
+                <div class="search-box">
+                    <input type="text" id="search-objects" placeholder="Поиск объектов БД...">
+                    <span class="search-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    </span>
+                </div>
+            </div>
+            <div class="tables-list-container" style="overflow-y: auto; flex-grow: 1; padding: 0 20px 20px 20px;">
+                <!-- My Custom Scripts Section (FIRST) -->
+                <div class="accordion-section open" id="sec-custom-scripts">
+                    <div class="accordion-header" style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="display: flex; align-items: center; gap: 6px;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #a78bfa;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                            <span>Мои скрипты (<span id="count-custom-scripts">0</span>)</span>
+                        </span>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <button id="btn-add-custom-script" class="btn btn-icon btn-icon-only" title="Создать 'Мой скрипт'" style="width: 20px; height: 20px; padding: 0; background: transparent; border: none; color: var(--accent-indigo); cursor: pointer; display: flex; align-items: center; justify-content: center;">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </button>
+                            <span class="arrow">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            </span>
+                        </div>
+                    </div>
+                    <ul id="list-custom-scripts" class="object-list"></ul>
+                </div>
+
+                <!-- Tables Section -->
+                <div class="accordion-section open" id="sec-tables">
+                    <div class="accordion-header">
+                        <span>Таблицы (<span id="count-tables">0</span>)</span>
+                        <span class="arrow">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                    <ul id="list-tables" class="object-list"></ul>
+                </div>
+                
+                <!-- Views Section -->
+                <div class="accordion-section open" id="sec-views">
+                    <div class="accordion-header">
+                        <span>Представления (<span id="count-views">0</span>)</span>
+                        <span class="arrow">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                    <ul id="list-views" class="object-list"></ul>
+                </div>
+                
+                <!-- Procedures Section -->
+                <div class="accordion-section open" id="sec-procedures">
+                    <div class="accordion-header">
+                        <span>Процедуры (<span id="count-procedures">0</span>)</span>
+                        <span class="arrow">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                    <ul id="list-procedures" class="object-list"></ul>
+                </div>
+
+                <!-- Functions Section -->
+                <div class="accordion-section open" id="sec-functions">
+                    <div class="accordion-header">
+                        <span>Функции (<span id="count-functions">0</span>)</span>
+                        <span class="arrow">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                    <ul id="list-functions" class="object-list"></ul>
+                </div>
+
+                <!-- Triggers Section -->
+                <div class="accordion-section open" id="sec-triggers">
+                    <div class="accordion-header">
+                        <span>Триггеры (<span id="count-triggers">0</span>)</span>
+                        <span class="arrow">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                    <ul id="list-triggers" class="object-list"></ul>
+                </div>
+                
+                <!-- Indexes Section -->
+                <div class="accordion-section open" id="sec-indexes">
+                    <div class="accordion-header">
+                        <span>Индексы (<span id="count-indexes">0</span>)</span>
+                        <span class="arrow">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                    <ul id="list-indexes" class="object-list"></ul>
+                </div>
+                <!-- Files Section -->
+                <div class="accordion-section open" id="sec-files">
+                    <div class="accordion-header">
+                        <span>Файлы (<span id="count-files">0</span>)</span>
+                        <span class="arrow">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                    <ul id="list-files" class="object-list"></ul>
+                </div>
+            </div>
+        </aside>
+    </div><!-- /main-layout -->
+
+    <!-- Custom Context Menu -->
+    <div id="custom-context-menu" class="context-menu hidden">
+        <div class="context-menu-item" id="ctx-show-code">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+            <span>Открыть код в редакторе SQL</span>
+        </div>
+        <div class="context-menu-item" id="ctx-show-info">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            <span>Показать инфо-сводку</span>
+        </div>
+        <div class="context-menu-item" id="ctx-show-data">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line></svg>
+            <span>Просмотр данных</span>
+        </div>
+        <div class="context-menu-item" id="ctx-write-data">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Записать данные</span>
+        </div>
+        <div class="context-menu-item" id="ctx-run-routine">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            <span>Запустить объект</span>
+        </div>
+        <div class="context-menu-item" id="ctx-call-script-ide">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+            <span>Вызвать в редакторе SQL</span>
+        </div>
+        <div class="context-menu-item" id="ctx-open-file-path">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+            <span>Показать в проводнике</span>
+        </div>
+        <div class="context-menu-item hidden" id="ctx-rename-custom">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+            <span>Переименовать скрипт</span>
+        </div>
+        <div class="context-menu-item hidden" id="ctx-delete-custom" style="color: #ef4444;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon" style="color: #ef4444;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            <span>Удалить скрипт</span>
+        </div>
+    </div>
+
+    <!-- Explorer Context Menu (right panel objects right-click) -->
+    <div id="explorer-context-menu" class="context-menu hidden">
+        <div class="context-menu-item" id="exp-ctx-call-ide">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+            <span>Вызвать в редакторе SQL</span>
+        </div>
+        <div class="context-menu-item" id="exp-ctx-run">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            <span>Запустить объект</span>
+        </div>
+        <div class="context-menu-item" id="exp-ctx-show-code">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+            <span>Открыть код в редакторе SQL</span>
+        </div>
+        <div class="context-menu-item" id="exp-ctx-show-data">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line></svg>
+            <span>Просмотр данных</span>
+        </div>
+        <div class="context-menu-item" id="exp-ctx-write-data">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Записать данные</span>
+        </div>
+        <div style="height: 1px; background: var(--border-color); margin: 4px 0;"></div>
+        <div class="context-menu-item" id="exp-ctx-search-graph">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <span>Найти на графе</span>
+        </div>
+        <div class="context-menu-item" id="exp-ctx-open-file-path">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+            <span>Показать в проводнике</span>
+        </div>
+        <div class="context-menu-item hidden" id="exp-ctx-rename-custom">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+            <span>Переименовать скрипт</span>
+        </div>
+        <div class="context-menu-item hidden" id="exp-ctx-delete-custom" style="color: #ef4444;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon" style="color: #ef4444;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            <span>Удалить скрипт</span>
+        </div>
+    </div>
+
+    <!-- IDE Editor Context Menu (CodeMirror right-click) -->
+    <div id="ide-editor-context-menu" class="context-menu hidden">
+        <div class="context-menu-item" id="ide-ctx-search">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <span>Найти в проводнике (Поиск)</span>
+        </div>
+        <div class="context-menu-item" id="ide-ctx-run-selection">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="icon"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            <span>Выполнить выделенное</span>
+        </div>
+        <div class="context-menu-item" id="ide-ctx-copy">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+            <span>Копировать</span>
+        </div>
+    </div>
+
+    <!-- Workspace Tab Split Context Menu -->
+    <div id="workspace-tab-context-menu" class="context-menu hidden" style="z-index: 9999;">
+        <div class="context-menu-item" id="layout-split-right">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-teal);"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="12" y1="3" x2="12" y2="21"></line></svg>
+            <span>Вправо (Разделить по горизонтали)</span>
+        </div>
+        <div class="context-menu-item" id="layout-split-left">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-teal);"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="12" y1="3" x2="12" y2="21"></line></svg>
+            <span>Влево (Разделить по горизонтали)</span>
+        </div>
+        <div class="context-menu-separator" style="height: 1px; background: rgba(255,255,255,0.06); margin: 4px 0;"></div>
+        <div class="context-menu-item" id="layout-split-down">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-indigo);"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="12" x2="21" y2="12"></line></svg>
+            <span>Вниз (Разделить по вертикали)</span>
+        </div>
+        <div class="context-menu-item" id="layout-split-up">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-indigo);"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="12" x2="21" y2="12"></line></svg>
+            <span>Вверх (Разделить по вертикали)</span>
+        </div>
+        <div class="context-menu-separator" style="height: 1px; background: rgba(255,255,255,0.06); margin: 4px 0;"></div>
+        <div class="context-menu-item" id="layout-restore">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>
+            <span>Восстановить (Вкладки)</span>
+        </div>
+    </div>
+
+
+
+    <!-- Procedure / Custom Script Execution Modal -->
+    <div id="proc-exec-modal" class="modal-overlay hidden">
+        <div class="modal-container" id="proc-exec-modal-container" style="width: 850px; height: 650px; max-width: 90vw; max-height: 90vh;">
+            <div class="modal-header">
+                <h2 id="proc-exec-title">Запуск хранилища / скрипта</h2>
+                <div style="display: flex; align-items: center; gap: 4px;">
+                    <button id="proc-exec-fullscreen" class="modal-close-btn" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px; border: none; background: transparent; cursor: pointer; color: var(--text-muted);" title="Развернуть на весь экран / Свернуть">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+                    </button>
+                    <button class="modal-close-btn" id="proc-exec-close" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px; border: none; background: transparent; cursor: pointer; color: var(--text-muted);" title="Закрыть (Esc)">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-body" id="proc-exec-modal-body" style="background: #080a0f; display: flex; flex-direction: column; gap: 8px; padding: 15px 20px; overflow: hidden; flex-grow: 1;">
+                
+                <!-- Parameters form section -->
+                <div id="proc-params-section" class="proc-params-section" style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; height: 160px; min-height: 70px; overflow-y: auto; flex-shrink: 0;">
+                    <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px;">Параметры запуска:</div>
+                    <div id="proc-params-container" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 16px;">
+                        <!-- Dynamically filled parameter inputs -->
+                    </div>
+                    <div id="proc-params-empty" class="hidden" style="color: var(--text-muted); font-style: italic; font-size: 12px; padding: 5px 0;">
+                        Этот объект не имеет параметров. Нажмите "Выполнить" для запуска.
+                    </div>
+                </div>
+
+                <!-- Resizer 1 (Between Parameters and Call Script) -->
+                <div id="proc-resizer-params" class="modal-v-resizer" title="Изменить размер параметров"></div>
+                
+                <!-- Call Script Preview Box -->
+                <div id="proc-script-preview-section" class="proc-script-preview-section" style="background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 6px; height: 110px; min-height: 50px; flex-shrink: 0; overflow: hidden;">
+                    <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px;">Скрипт запуска:</div>
+                    <pre style="margin: 0; font-family: var(--font-mono); font-size: 11px; color: #a5b4fc; white-space: pre-wrap; word-break: break-all; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.03); flex-grow: 1; overflow-y: auto;" id="proc-script-preview-code"></pre>
+                </div>
+
+                <!-- Resizer 2 (Between Call Script and Results) -->
+                <div id="proc-resizer-script" class="modal-v-resizer" title="Изменить размер скрипта"></div>
+                
+                <!-- Execution Toolbar / Action panel -->
+                <div class="proc-exec-toolbar" style="display: flex; justify-content: space-between; align-items: center; background: rgba(18,22,33,0.3); border-bottom: 1px solid var(--border-color); padding: 4px 0 8px 0; flex-shrink: 0;">
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <button id="btn-proc-exec-run" class="btn btn-primary" style="padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                            <span>Выполнить</span>
+                        </button>
+                        <button id="btn-proc-exec-transfer" class="btn btn-secondary" style="padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; height: auto;" title="Открыть скрипт с подставленными параметрами в SQL IDE">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                            <span>Перенести в редактор</span>
+                        </button>
+                        <span id="proc-exec-status" style="font-size: 11px; color: var(--text-muted);"></span>
+                    </div>
+                    <button id="btn-proc-exec-export" class="btn btn-secondary hidden" style="padding: 4px 10px; font-size: 11px; height: auto;">
+                        Экспорт CSV
+                    </button>
+                </div>
+                
+                <!-- Results Grid Section -->
+                <div id="proc-results-section" class="proc-results-section" style="flex-grow: 1; display: flex; flex-direction: column; min-height: 100px; overflow: hidden;">
+                    <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px; margin-bottom: 6px; flex-shrink: 0;">Результаты выполнения:</div>
+                    <div class="data-table-container" style="flex-grow: 1; border: 1px solid var(--border-color); border-radius: 6px; overflow: auto; width: 100%;">
+                        <table id="proc-exec-data-table" class="data-table" style="width: 100%;">
+                            <thead id="proc-exec-table-head"></thead>
+                            <tbody id="proc-exec-table-body">
+                                <tr>
+                                    <td style="text-align: center; padding: 40px; color: var(--text-muted); font-style: italic;">
+                                        Параметры будут отправлены для выполнения. Результаты отобразятся здесь.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Info Viewer Modal -->
+    <div id="info-viewer-modal" class="modal-overlay hidden">
+        <div class="modal-container" style="width: 950px; height: 700px; max-height: 90vh;">
+            <div class="modal-header">
+                <h2 id="info-modal-title">Сводная информация об объекте</h2>
+                <button class="modal-close-btn" id="info-modal-close" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px; border: none; background: transparent; cursor: pointer; color: var(--text-muted);">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <!-- Tabs inside Info Modal -->
+            <div class="tabs" style="margin: 0; padding: 10px 20px; background: rgba(18, 22, 33, 0.2); border-bottom: 1px solid var(--border-color); display: flex; gap: 10px;">
+                <button class="tab-btn active" id="info-tab-text">Текстовый отчет</button>
+                <button class="tab-btn" id="info-tab-json">Формат JSON</button>
+            </div>
+            <div class="modal-body" style="background: #080a0f; flex-grow: 1; overflow: hidden; position: relative;">
+                <!-- Tab 1: Text report -->
+                <div id="info-pane-text" class="code-container">
+                    <pre><code id="info-text-block" style="white-space: pre-wrap; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: #e2e8f0;"></code></pre>
+                </div>
+                <!-- Tab 2: JSON report -->
+                <div id="info-pane-json" class="code-container hidden">
+                    <pre><code id="info-json-block" class="language-json" style="white-space: pre-wrap; font-family: var(--font-mono); font-size: 12px; line-height: 1.5;"></code></pre>
+                </div>
+            </div>
+            <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; background: rgba(18, 22, 33, 0.4); padding: 14px 20px;">
+                <span id="info-modal-status" class="text-muted" style="font-size: 11px;"></span>
+                <div style="display: flex; gap: 12px;">
+                    <button id="info-btn-copy" class="btn btn-secondary">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: middle;"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+                        <span>Копировать</span>
+                    </button>
+                    <button id="info-btn-download" class="btn btn-primary">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: middle;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span>Скачать</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Viewer Modal -->
+    <div id="data-viewer-modal" class="modal-overlay hidden">
+        <div class="modal-container" style="width: 1200px; height: 800px; max-width: 95vw; max-height: 95vh;">
+            <div class="modal-header">
+                <h2 id="data-modal-title">Просмотр данных: Таблица</h2>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <button id="data-modal-fullscreen" class="modal-close-btn" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px; border: none; background: transparent; cursor: pointer; color: var(--text-muted);" title="Во весь экран">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                    </button>
+                    <button class="modal-close-btn" id="data-modal-close" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px; border: none; background: transparent; cursor: pointer; color: var(--text-muted);">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-body" style="background: #080a0f; flex-grow: 1; overflow: hidden; display: flex; flex-direction: column;">
+                <div class="data-viewer-layout">
+                    <!-- Left Column (Grouping, Filtering, SQL Query Editor) -->
+                    <div class="left-builder-column">
+                        <!-- Filtering (WHERE) Drop Zone -->
+                        <div class="left-builder-section-filter">
+                            <div class="builder-section-title">Фильтрация (WHERE)</div>
+                            <div id="zone-filtering" class="drop-zone" data-zone="filtering">
+                                <div class="drop-zone-empty">Перетащите столбцы сюда для фильтрации</div>
+                            </div>
+                        </div>
+                        <!-- Grouping (GROUP BY) Drop Zone -->
+                        <div class="left-builder-section-group">
+                            <div class="builder-section-title">Группировка (GROUP BY)</div>
+                            <div id="zone-grouping" class="drop-zone" data-zone="grouping">
+                                <div class="drop-zone-empty">Перетащите столбцы сюда для группировки</div>
+                            </div>
+                        </div>
+                        <!-- SQL Editor -->
+                        <div class="left-builder-section-sql">
+                            <div class="builder-section-title" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                                <span>SQL-запрос (Редактируемый)</span>
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <button id="btn-send-query-to-ide" class="btn-clear-zone" title="Перенести запрос в SQL IDE Редактор" style="background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.3); color: #c084fc; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 2px 7px; border-radius: 4px; transition: all 0.2s; font-size: 11px; font-weight: 500;">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                                        <span>В редактор</span>
+                                    </button>
+                                    <button id="btn-regenerate-sql" class="btn-clear-zone" title="Сгенерировать SQL заново из конструктора" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 2px 6px; border-radius: 4px; transition: all 0.2s; font-size: 11px; font-weight: normal; border: 1px solid rgba(255,255,255,0.1);">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                                        <span>Сгенерировать заново</span>
+                                    </button>
+                                    <button id="btn-sql-fullscreen" class="btn-clear-zone" title="Развернуть редактор" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 4px; transition: all 0.2s;">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="sql-editor-container">
+                                <textarea id="query-sql-preview" class="sql-editor-textarea" spellcheck="false"></textarea>
+                                <div id="sql-editor-highlight" class="sql-editor-highlight">
+                                    <pre><code id="sql-editor-code" class="language-sql"></code></pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Center Column (Results Workspace / Table) -->
+                    <div class="center-grid-column">
+                        <div class="grid-toolbar" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <div style="display: flex; gap: 10px; align-items: center;">
+                                <button id="btn-run-query" class="btn btn-primary">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: middle;"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                                    <span>Выполнить</span>
+                                </button>
+                                <button id="btn-reset-query" class="btn btn-secondary">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: middle;"><path d="M1 4v6h6"></path><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                                    <span>Сбросить</span>
+                                </button>
+                            </div>
+                            <div style="display: flex; gap: 10px;">
+                                <button id="btn-export-csv" class="btn btn-secondary">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: middle;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                    <span>Экспорт CSV</span>
+                                </button>
+                                <button id="btn-export-excel" class="btn btn-secondary">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: middle;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                                    <span>Экспорт Excel</span>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Table grid container -->
+                        <div class="data-table-container">
+                            <table id="grid-data-table" class="data-table">
+                                <thead id="grid-table-head">
+                                    <!-- Filled dynamically -->
+                                </thead>
+                                <tbody id="grid-table-body">
+                                    <tr>
+                                        <td style="text-align: center; padding: 40px; color: var(--text-muted); font-style: italic;">
+                                            Настройте конструктор и нажмите "Выполнить" для отображения данных
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Status Bar -->
+                        <div class="grid-status-bar">
+                            <span id="grid-row-count">Строк загружено: 0</span>
+                            <div style="display: flex; gap: 10px; align-items: center;">
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="chk-limit-rows" checked>
+                                    <label for="chk-limit-rows">Ограничить 200 строками</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column (Columns Tree List, Rows Zone, Columns PIVOT Zone) -->
+                    <div class="right-builder-column">
+                        <!-- Columns Tree List -->
+                        <div class="columns-list-pane">
+                            <div class="builder-section-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                <span>Все столбцы</span>
+                                <input type="text" id="columns-search" placeholder="Поиск..." style="width: 100px; padding: 2px 6px; font-size: 11px; height: auto;">
+                            </div>
+                            <div class="depth-control-row" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 10px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 6px; gap: 4px;">
+                                <span style="color: var(--text-muted);">Связи:</span>
+                                <select id="columns-depth-select" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 4px; padding: 1px 4px; color: var(--text-primary); font-size: 10px; cursor: pointer; outline: none; height: auto;">
+                                    <option value="1">1 (Прямые)</option>
+                                    <option value="2" selected>2 (Косвенные)</option>
+                                    <option value="3">3 (Глубокие)</option>
+                                    <option value="99">Все связанные</option>
+                                </select>
+                            </div>
+                            <div id="query-columns-list" style="flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;">
+                                <!-- Grouped by tables tree list -->
+                            </div>
+                        </div>
+                        <!-- Rows Zone -->
+                        <div class="rows-zone-pane">
+                            <div class="builder-section-title" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                                <span>Строки (SELECT)</span>
+                                <button id="btn-clear-select" class="btn-clear-zone" title="Убрать все столбцы" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 10px; display: flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 4px; transition: all 0.2s;">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                    Очистить
+                                </button>
+                            </div>
+                            <div id="zone-rows" class="drop-zone" data-zone="rows">
+                                <div class="drop-zone-empty">Перетащите столбцы (SELECT)</div>
+                            </div>
+                        </div>
+                        <!-- Columns PIVOT Zone -->
+                        <div class="columns-zone-pane">
+                            <div class="builder-section-title">Столбцы (PIVOT)</div>
+                            <div id="zone-columns" class="drop-zone" data-zone="columns">
+                                <div class="drop-zone-empty">Перетащите для PIVOT</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Diff Viewer Modal -->
+    <div id="diff-viewer-modal" class="modal-overlay hidden">
+        <div class="modal-container" style="width: 1300px; height: 850px; max-width: 95vw; max-height: 95vh; display: flex; flex-direction: column;">
+            <div class="modal-header">
+                <h2>Сравнение и анализ различий между файлами/кодами</h2>
+                <button class="modal-close-btn" id="diff-modal-close" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; background: transparent; cursor: pointer; color: var(--text-muted);">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <div class="modal-body" style="background: #080a0f; padding: 15px; display: flex; flex-direction: column; gap: 15px; overflow: hidden; flex-grow: 1;">
+                <!-- Control panel: selection -->
+                <div style="display: flex; gap: 10px; align-items: center; justify-content: space-between; background: rgba(18,22,33,0.3); padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 6px;">
+                    <div style="display: flex; gap: 15px; flex: 1; align-items: center;">
+                        <!-- Left content selection -->
+                        <div style="display: flex; flex-direction: column; gap: 4px; flex: 1;">
+                            <label style="font-size: 10px; text-transform: uppercase; color: #10b981; font-weight: bold; letter-spacing: 0.5px;">Новый код (Слева)</label>
+                            <select id="diff-select-left" class="form-select" style="padding: 4px 8px; font-size: 12px;"></select>
+                        </div>
+                        <!-- Swap Button -->
+                        <button id="btn-diff-swap" class="btn btn-icon btn-icon-only" title="Поменять местами" style="margin-top: 15px; width: 28px; height: 28px;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 11l4-4-4-4M21 7H9M7 13l-4 4 4 4M3 17h12"></path></svg>
+                        </button>
+                        <!-- Right content selection -->
+                        <div style="display: flex; flex-direction: column; gap: 4px; flex: 1;">
+                            <label style="font-size: 10px; text-transform: uppercase; color: #ef4444; font-weight: bold; letter-spacing: 0.5px;">Старый код (Справа)</label>
+                            <select id="diff-select-right" class="form-select" style="padding: 4px 8px; font-size: 12px;"></select>
+                        </div>
+                    </div>
+                    <button id="btn-diff-run" class="btn btn-primary" style="margin-top: 15px; padding: 6px 16px;">Сравнить</button>
+                </div>
+                
+                <!-- Editors Side by Side -->
+                <div style="display: flex; gap: 10px; flex: 1; min-height: 200px; overflow: hidden;">
+                    <div style="flex: 1; display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; position: relative;">
+                        <div style="background: rgba(18,22,33,0.5); padding: 4px 10px; font-size: 11px; border-bottom: 1px solid var(--border-color); color: #10b981; font-weight: bold; display: flex; justify-content: space-between; user-select: none;">
+                            <span>Новый код</span>
+                            <span style="font-size: 10px; font-weight: normal; color: var(--text-muted);">Можно редактировать или вставить текст напрямую</span>
+                        </div>
+                        <div id="diff-cm-left-host" style="flex: 1; overflow: hidden; height: 100%;"></div>
+                    </div>
+                    <div style="flex: 1; display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; position: relative;">
+                        <div style="background: rgba(18,22,33,0.5); padding: 4px 10px; font-size: 11px; border-bottom: 1px solid var(--border-color); color: #ef4444; font-weight: bold; display: flex; justify-content: space-between; user-select: none;">
+                            <span>Старый код</span>
+                            <span style="font-size: 10px; font-weight: normal; color: var(--text-muted);">Можно редактировать или вставить текст напрямую</span>
+                        </div>
+                        <div id="diff-cm-right-host" style="flex: 1; overflow: hidden; height: 100%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Viewer Modal -->
+    <div id="history-viewer-modal" class="modal-overlay hidden">
+        <div class="modal-container" style="width: 1100px; height: 780px; max-width: 90vw; max-height: 90vh; display: flex; flex-direction: column;">
+            <div class="modal-header">
+                <h2 id="history-modal-title">История изменений</h2>
+                <button class="modal-close-btn" id="history-modal-close" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; background: transparent; cursor: pointer; color: var(--text-muted);">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <div class="modal-body" style="background: #080a0f; padding: 20px; display: flex; gap: 20px; overflow: hidden; flex-grow: 1;">
+                <!-- Left list of versions -->
+                <div style="width: 320px; border-right: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 10px; overflow: hidden; flex-shrink: 0; padding-right: 15px;">
+                    <div style="font-size: 10px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.8px; user-select: none;">Редакции (Лог изменений)</div>
+                    <div id="history-log-list" style="overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 8px;">
+                        <div style="color: var(--text-muted); font-style: italic; font-size: 12px; text-align: center; padding-top: 20px;">Нет доступной истории</div>
+                    </div>
+                </div>
+                <!-- Right version details -->
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 10px; overflow: hidden;">
+                    <div style="font-size: 10px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.8px; user-select: none;">Содержимое изменения</div>
+                    <div id="history-detail-empty" style="flex-grow: 1; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-style: italic; border: 1px dashed var(--border-color); border-radius: 6px;">
+                        Выберите версию из списка слева для сравнения
+                    </div>
+                    <div id="history-detail-pane" class="hidden" style="flex-grow: 1; display: flex; flex-direction: column; gap: 10px; overflow: hidden;">
+                        <div style="font-size: 12px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center;">
+                            <span id="history-detail-meta" style="font-size: 11px;"></span>
+                            <button id="btn-history-restore" class="btn btn-secondary" style="padding: 4px 12px; font-size: 11px;">Восстановить в редактор</button>
+                        </div>
+                        <!-- Code difference visualization inside history -->
+                        <div style="flex: 1; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column;">
+                            <div style="background: rgba(18,22,33,0.5); padding: 4px 10px; font-size: 11px; border-bottom: 1px solid var(--border-color); font-weight: bold; color: var(--accent-indigo); user-select: none;">Сравнение с предыдущим состоянием</div>
+                            <div style="flex: 1; display: flex; overflow: hidden; height: 100%;">
+                                <div style="flex: 1; display: flex; flex-direction: column; border-right: 1px solid var(--border-color);">
+                                    <div style="font-size: 10px; color: #10b981; padding: 4px 8px; background: rgba(0,0,0,0.2); font-weight: 700; user-select: none;">Текущая редакция</div>
+                                    <div id="history-cm-new-host" style="flex: 1; overflow: hidden;"></div>
+                                </div>
+                                <div style="flex: 1; display: flex; flex-direction: column;">
+                                    <div style="font-size: 10px; color: #ef4444; padding: 4px 8px; background: rgba(0,0,0,0.2); font-weight: 700; user-select: none;">Предыдущая редакция</div>
+                                    <div id="history-cm-old-host" style="flex: 1; overflow: hidden;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Write Data Modal -->
+    <div id="write-data-modal" class="modal-overlay hidden">
+        <div class="modal-container" style="width: 1100px; height: 780px; max-width: 95vw; max-height: 95vh; display: flex; flex-direction: column;">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <h2 id="write-data-modal-title">Запись данных в таблицу</h2>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <button class="modal-max-btn" id="write-data-max" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; background: transparent; cursor: pointer; color: var(--text-muted);" title="Развернуть на весь экран">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>
+                    </button>
+                    <button class="modal-close-btn" id="write-data-close" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; background: transparent; cursor: pointer; color: var(--text-muted);" title="Закрыть">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="modal-body" style="background: #080a0f; padding: 20px; display: flex; flex-direction: row; gap: 20px; overflow: hidden; flex-grow: 1; min-height: 0; height: 100%;">
+                <!-- Left panel: List of tables grouped by relations -->
+                <div id="write-data-sidebar" style="width: 320px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; background: rgba(18,22,33,0.3); border: 1px solid var(--border-color); border-radius: 6px; padding: 12px; overflow-y: auto;">
+                    <div style="font-size: 10px; font-weight: bold; color: var(--accent-indigo); text-transform: uppercase; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;">Список таблиц</div>
+                    <div id="write-data-tabs" style="display: flex; flex-direction: column; gap: 8px;">
+                        <!-- Вкладки (список таблиц) будут генерироваться динамически -->
+                    </div>
+                </div>
+                
+                <!-- Right panel: Contents of the selected table tab -->
+                <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 15px; min-height: 0; overflow: hidden;">
+                    <div id="write-data-tab-contents" style="flex-grow: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden;">
+                        <!-- Содержимое вкладок будет генерироваться динамически -->
+                    </div>
+                    
+                    <!-- Validation Errors summary -->
+                    <div id="write-data-validation-summary" class="hidden" style="display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; background: rgba(239, 68, 68, 0.04); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 6px; padding: 10px; margin-top: 10px; max-height: 140px; overflow-y: auto;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(239, 68, 68, 0.2); padding-bottom: 4px; margin-bottom: 4px;">
+                            <span style="font-size: 10px; font-weight: bold; color: var(--danger); text-transform: uppercase;">Ошибки валидации данных</span>
+                            <button id="btn-close-validation-summary" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 10px;">Закрыть</button>
+                        </div>
+                        <div id="write-data-validation-list" style="display: flex; flex-direction: column; gap: 4px; font-size: 11px;"></div>
+                    </div>
+                    
+                    <!-- SQL Preview area -->
+                    <div id="write-data-sql-preview-container" class="hidden" style="display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; margin-top: 10px;">
+                        <div style="display: flex; gap: 16px; align-items: center; font-size: 11px; margin-bottom: 4px; background: rgba(255, 255, 255, 0.02); padding: 6px 12px; border-radius: 4px; border: 1px solid var(--border-color);">
+                            <span style="font-weight: 600; color: var(--text-secondary);">Включить в SQL скрипт:</span>
+                            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-primary);">
+                                <input type="checkbox" id="chk-gen-current" checked />
+                                <span>Текущая таблица</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-primary);">
+                                <input type="checkbox" id="chk-gen-outgoing" checked />
+                                <span>Родительские (исходящие)</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-primary);">
+                                <input type="checkbox" id="chk-gen-incoming" checked />
+                                <span>Дочерние (входящие)</span>
+                            </label>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-size: 10px; font-weight: bold; color: var(--accent-indigo); text-transform: uppercase;">Предпросмотр SQL скрипта</span>
+                            <div style="display: flex; gap: 8px;">
+                                <button id="btn-write-preview-to-ide" class="btn btn-secondary" style="padding: 2px 8px; font-size: 10px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                                    <span>Перенести в SQL редактор</span>
+                                </button>
+                                <button id="btn-write-preview-close" class="btn btn-secondary" style="padding: 2px 8px; font-size: 10px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;" title="Скрыть предпросмотр">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                    <span>Скрыть</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="ide-editor-container" style="border: 1px solid var(--border-color); border-radius: 4px; overflow: hidden; background: #0c0f19; height: 160px; min-height: 100px; display: flex; flex-direction: column;">
+                            <div id="write-data-sql-preview-host" style="flex-grow: 1; height: 100%; width: 100%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; background: rgba(18, 22, 33, 0.4); padding: 14px 20px; border-top: 1px solid var(--border-color); flex-shrink: 0;">
+                <div style="display: flex; gap: 10px;">
+                    <button id="btn-write-data-validate" class="btn btn-secondary">Валидация</button>
+                    <button id="btn-write-data-gen-sql" class="btn btn-secondary">Сгенерировать SQL</button>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button id="btn-write-data-execute" class="btn btn-primary hidden">Записать в БД</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- App History Modal -->
+    <div id="app-history-modal" class="modal-overlay hidden">
+        <div class="modal-container" style="width: 1050px; height: 750px; max-width: 90vw; max-height: 90vh; display: flex; flex-direction: column;">
+            <div class="modal-header">
+                <h2>Лог действий программы (SQLManager History)</h2>
+                <button class="modal-close-btn" id="app-history-close" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; background: transparent; cursor: pointer; color: var(--text-muted);">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            
+            <div class="modal-body" style="background: #080a0f; padding: 20px; display: flex; flex-direction: column; gap: 15px; overflow: hidden; flex-grow: 1; min-height: 0;">
+                <!-- Status Path to History DB (Locked to exe directory) -->
+                <div class="panel" style="padding: 12px; display: flex; align-items: center; gap: 12px; border: 1px solid var(--border-color); border-radius: 6px; background: rgba(18,22,33,0.3); flex-shrink: 0;">
+                    <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 4px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <span style="font-size: 10px; font-weight: bold; color: var(--text-muted); text-transform: uppercase;">Файл базы данных истории действий и скриптов (SQLite)</span>
+                            <span style="font-size: 10px; color: #10b981; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 4px; padding: 2px 6px;">🔒 Привязано к каталогу программы (sqlmanager_history.db)</span>
+                        </div>
+                        <input type="text" id="app-history-db-path" style="background: #090c15; border: 1px solid var(--border-color); color: #fff; font-family: monospace; font-size: 11px; width: 100%; border-radius: 4px; padding: 6px; box-sizing: border-box;" readonly>
+                    </div>
+                </div>
+                
+                <!-- Inner Tabs: Connections / SQL History / Actions -->
+                <div class="tabs" style="margin-bottom: 5px; flex-shrink: 0;">
+                    <button class="tab-btn active" id="tab-hist-actions">Действия</button>
+                    <button class="tab-btn" id="tab-hist-sql">Выполненные SQL</button>
+                    <button class="tab-btn" id="tab-hist-conn">Подключения</button>
+                </div>
+                
+                <!-- Table grids -->
+                <div style="flex-grow: 1; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px; background: rgba(9,12,21,0.5); min-height: 0;">
+                    <!-- Actions Log Grid -->
+                    <table class="grid-table" id="table-hist-actions" style="width: 100%; border-collapse: collapse;">
+                        <thead style="position: sticky; top: 0; background: #0c0f17; z-index: 10;">
+                            <tr>
+                                <th style="width: 60px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">ID</th>
+                                <th style="width: 150px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">Время</th>
+                                <th style="width: 150px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">Тип действия</th>
+                                <th style="text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">Детали</th>
+                            </tr>
+                        </thead>
+                        <tbody id="body-hist-actions"></tbody>
+                    </table>
+                    
+                    <!-- SQL Log Grid -->
+                    <table class="grid-table hidden" id="table-hist-sql" style="width: 100%; border-collapse: collapse;">
+                        <thead style="position: sticky; top: 0; background: #0c0f17; z-index: 10;">
+                            <tr>
+                                <th style="width: 60px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">ID</th>
+                                <th style="width: 140px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">Время</th>
+                                <th style="width: 200px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">Строка подключения</th>
+                                <th style="text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">SQL Запрос</th>
+                                <th style="width: 80px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">Статус</th>
+                                <th style="width: 150px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">Детали</th>
+                            </tr>
+                        </thead>
+                        <tbody id="body-hist-sql"></tbody>
+                    </table>
+                    
+                    <!-- Connections Log Grid -->
+                    <table class="grid-table hidden" id="table-hist-conn" style="width: 100%; border-collapse: collapse;">
+                        <thead style="position: sticky; top: 0; background: #0c0f17; z-index: 10;">
+                            <tr>
+                                <th style="width: 60px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">ID</th>
+                                <th style="width: 150px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">Время</th>
+                                <th style="width: 100px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">Тип БД</th>
+                                <th style="width: 120px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">Статус</th>
+                                <th style="text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color);">Строка подключения</th>
+                            </tr>
+                        </thead>
+                        <tbody id="body-hist-conn"></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="modal-footer" style="display: flex; justify-content: flex-end; background: rgba(18, 22, 33, 0.4); padding: 14px 20px; border-top: 1px solid var(--border-color); flex-shrink: 0;">
+                <button id="btn-app-history-refresh" class="btn btn-secondary" style="margin-right: auto;">Обновить</button>
+                <button id="btn-app-history-close-footer" class="btn btn-primary">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interactive Documentation Modal -->
+    <div id="docs-modal" class="modal hidden" style="position: fixed; inset: 0; background: rgba(5, 7, 11, 0.85); backdrop-filter: blur(10px); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 20px;">
+        <div class="modal-content" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; width: 90%; max-width: 1000px; height: 80%; max-height: 800px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.6); position: relative;">
+            <!-- Modal Header -->
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-bottom: 1px solid var(--border-color); background: rgba(18, 22, 33, 0.4);">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-indigo);"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    <h2 style="font-size: 16px; font-weight: 600; margin: 0;">Справка и документация SQLManager</h2>
+                </div>
+                <button id="docs-modal-close" class="btn-close" style="width: 28px; height: 28px; border-radius: 6px; border: none; background: transparent; cursor: pointer; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <!-- Modal Body (Sidebar + Content) -->
+            <div style="flex-grow: 1; display: flex; overflow: hidden; height: 100%;">
+                <!-- Sidebar tabs -->
+                <div style="width: 220px; background: rgba(10, 13, 20, 0.4); border-right: 1px solid var(--border-color); padding: 15px 10px; display: flex; flex-direction: column; gap: 4px; flex-shrink: 0;">
+                    <button class="docs-tab active" data-target="docs-about" style="display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.2); color: #fff; text-align: left; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                        О программе
+                    </button>
+                    <button class="docs-tab" data-target="docs-guide" style="display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; background: transparent; border: 1px solid transparent; color: var(--text-muted); text-align: left; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                        Инструкция пользователя
+                    </button>
+                    <button class="docs-tab" data-target="docs-tech" style="display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; background: transparent; border: 1px solid transparent; color: var(--text-muted); text-align: left; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                        Техническая справка
+                    </button>
+                </div>
+                <!-- Content panels -->
+                <div style="flex-grow: 1; overflow-y: auto; padding: 25px; background: #080a0f;">
+                    <!-- Panel 1: About -->
+                    <div id="docs-about" class="docs-panel" style="display: flex; flex-direction: column; gap: 15px;">
+                        <h3 style="font-size: 18px; color: var(--accent-teal); margin-top: 0; margin-bottom: 5px;">SQLManager Database Visualizer</h3>
+                        <p style="color: var(--text-secondary); line-height: 1.6; font-size: 13px;">
+                            <strong>SQLManager</strong> — это современный инструмент для визуализации схем баз данных и написания SQL-запросов с поддержкой интеллектуального анализа планов выполнения. Программа работает как локальное веб-приложение, упакованное в компактный исполняемый файл для Windows.
+                        </p>
+                        <h4 style="font-size: 14px; color: #fff; margin-bottom: 8px;">Основные возможности:</h4>
+                        <ul style="color: var(--text-secondary); font-size: 13px; line-height: 1.8; padding-left: 20px; margin: 0;">
+                            <li><strong style="color: var(--accent-indigo-hover);">Интерактивный граф связей (Vis.js):</strong> Визуальное отображение структуры таблиц, представлений (Views), триггеров и индексов, а также связей между ними.</li>
+                            <li><strong style="color: #ec4899;">ERD-диаграмма:</strong> Классическое представление сущностей и связей с детальной раскладкой по столбцам, подсветкой первичных/внешних ключей и типов данных.</li>
+                            <li><strong style="color: #c084fc;">SQL IDE Редактор (CodeMirror):</strong> Удобная среда для написания SQL с подсветкой синтаксиса, выполнением запросов и детальным парсингом планов (EXPLAIN) для PostgreSQL, SQLite, MySQL и MSSQL.</li>
+                            <li><strong style="color: #38bdf8;">Автоматический аудит скриптов:</strong> Поиск потенциальных узких мест (например, сканирование всей таблицы вместо использования индекса).</li>
+                        </ul>
+                    </div>
+                    <!-- Panel 2: User Guide -->
+                    <div id="docs-guide" class="docs-panel hidden" style="display: flex; flex-direction: column; gap: 15px;">
+                        <h3 style="font-size: 18px; color: var(--accent-teal); margin-top: 0; margin-bottom: 5px;">Руководство пользователя</h3>
+                        
+                        <div class="docs-accordion" style="display: flex; flex-direction: column; gap: 10px;">
+                            <div class="accordion-item" style="border: 1px solid var(--border-color); border-radius: 6px; background: rgba(255,255,255,0.02);">
+                                <div class="accordion-header" style="padding: 10px 15px; font-size: 13px; font-weight: 600; cursor: pointer; color: #fff; display: flex; justify-content: space-between; align-items: center; user-select: none;">
+                                    1. Подключение к СУБД
+                                    <span style="font-size: 10px; color: var(--text-muted);">▶</span>
+                                </div>
+                                <div class="accordion-content" style="padding: 0 15px 12px 15px; display: none; font-size: 12px; color: var(--text-secondary); line-height: 1.6; border-top: 1px solid var(--border-color); margin-top: 8px; padding-top: 12px;">
+                                    Для начала работы выберите тип СУБД и укажите строку подключения в левой панели.
+                                    <br/><br/>
+                                    <strong>Примеры строк подключения:</strong>
+                                    <ul style="padding-left: 20px; margin-top: 5px;">
+                                        <li><code>sqlite:///C:/path/to/database.db</code></li>
+                                        <li><code>postgresql://user:password@localhost:5432/dbname</code></li>
+                                        <li><code>mysql+pymysql://user:password@localhost:3306/dbname</code></li>
+                                        <li><code>mssql+pyodbc://user:password@localhost/dbname?driver=ODBC+Driver+17+for+SQL+Server</code></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            
+                            <div class="accordion-item" style="border: 1px solid var(--border-color); border-radius: 6px; background: rgba(255,255,255,0.02);">
+                                <div class="accordion-header" style="padding: 10px 15px; font-size: 13px; font-weight: 600; cursor: pointer; color: #fff; display: flex; justify-content: space-between; align-items: center; user-select: none;">
+                                    2. Работа с графом связей
+                                    <span style="font-size: 10px; color: var(--text-muted);">▶</span>
+                                </div>
+                                <div class="accordion-content" style="padding: 0 15px 12px 15px; display: none; font-size: 12px; color: var(--text-secondary); line-height: 1.6; border-top: 1px solid var(--border-color); margin-top: 8px; padding-top: 12px;">
+                                    Граф отображает таблицы (синие), вью (бирюзовые), процедуры (фиолетовые) и файлы (розовые).
+                                    <ul style="padding-left: 20px; margin-top: 5px;">
+                                        <li><strong>Клик:</strong> Выбор объекта и загрузка его колонок/зависимостей в левую нижнюю панель.</li>
+                                        <li><strong>Дабл-клик:</strong> Открытие исходного кода DDL объекта прямо в SQL IDE.</li>
+                                        <li><strong>ПКМ:</strong> Вызов контекстного меню (просмотр данных, запуск процедур, поиск файлов в проводнике).</li>
+                                        <li><strong>Глубина:</strong> Ползунок вверху регулирует радиус отображения связанных таблиц.</li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="accordion-item" style="border: 1px solid var(--border-color); border-radius: 6px; background: rgba(255,255,255,0.02);">
+                                <div class="accordion-header" style="padding: 10px 15px; font-size: 13px; font-weight: 600; cursor: pointer; color: #fff; display: flex; justify-content: space-between; align-items: center; user-select: none;">
+                                    3. Работа с ERD Диаграммой
+                                    <span style="font-size: 10px; color: var(--text-muted);">▶</span>
+                                </div>
+                                <div class="accordion-content" style="padding: 0 15px 12px 15px; display: none; font-size: 12px; color: var(--text-secondary); line-height: 1.6; border-top: 1px solid var(--border-color); margin-top: 8px; padding-top: 12px;">
+                                    Вкладка ERD показывает таблицы и представления со столбцами и типами данных.
+                                    <ul style="padding-left: 20px; margin-top: 5px; display: flex; flex-direction: column; gap: 6px;">
+                                        <li><strong>Перетаскивание таблиц:</strong> Перемещайте карточки таблиц за заголовок мышкой. Умный механизм блокирует случайный выбор таблицы во время перетаскивания, исключая нежелательные перезагрузки графа.</li>
+                                        <li><strong>Изменение высоты таблиц:</strong> Потяните за нижний край карточки (розовый ресайзер) вверх или вниз. Внутри карточки появится вертикальный скроллбар для прокрутки колонок, а связи будут следовать за портами.</li>
+                                        <li><strong>Клик по колонке:</strong> Открывает всплывающее окно (Popover) с подробными метаданными (название, тип, NULL/NOT NULL, признак PK/FK). Выбранная колонка подсвечивается оранжевым, связанная линия — розовым, а целевая колонка в другой таблице — синим.</li>
+                                        <li><strong>Связи по колонкам и переходы:</strong> Если колонка является внешним ключом (FK), во всплывающем окне будет ссылка для мгновенной навигации к родительской таблице с авто-фокусом камеры на ней.</li>
+                                        <li><strong>Подсветка входящих и исходящих связей:</strong> При наведении курсора на карточку или её выборе все подключенные линии загораются неоновым свечением: <strong>исходящие связи</strong> светятся розовым цветом, а <strong>входящие</strong> — голубым.</li>
+                                        <li><strong>Вид "Компактно":</strong> Скрывает столбцы, оставляя только карточки и связи между ними.</li>
+                                        <li><strong>Масштаб и панорамирование:</strong> Используйте колесико мыши для зума и перетаскивание холста (за пустую область) для перемещения по диаграмме.</li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="accordion-item" style="border: 1px solid var(--border-color); border-radius: 6px; background: rgba(255,255,255,0.02);">
+                                <div class="accordion-header" style="padding: 10px 15px; font-size: 13px; font-weight: 600; cursor: pointer; color: #fff; display: flex; justify-content: space-between; align-items: center; user-select: none;">
+                                    4. SQL IDE Редактор и планы запросов
+                                    <span style="font-size: 10px; color: var(--text-muted);">▶</span>
+                                </div>
+                                <div class="accordion-content" style="padding: 0 15px 12px 15px; display: none; font-size: 12px; color: var(--text-secondary); line-height: 1.6; border-top: 1px solid var(--border-color); margin-top: 8px; padding-top: 12px;">
+                                    Вкладка редактора позволяет писать и запускать произвольные SQL-скрипты.
+                                    <ul style="padding-left: 20px; margin-top: 5px;">
+                                        <li><strong>Выполнить (F5):</strong> Запускает выделенный текст или весь файл на выполнение. Результат будет показан в таблице снизу.</li>
+                                        <li><strong>План запроса:</strong> Выводит графическое дерево выполнения (EXPLAIN PLAN). При наведении на узлы дерева будут видны предупреждения оптимизатора (например, "Table Scan on ...").</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Panel 3: Technical Docs -->
+                    <div id="docs-tech" class="docs-panel hidden" style="display: flex; flex-direction: column; gap: 15px;">
+                        <h3 style="font-size: 18px; color: var(--accent-teal); margin-top: 0; margin-bottom: 5px;">Техническая справка</h3>
+                        <p style="color: var(--text-secondary); line-height: 1.6; font-size: 12px;">
+                            Бэкенд SQLManager написан на Python с использованием библиотеки FastAPI. Все запросы к базам данных выполняются через ORM/Core слой SQLAlchemy, что гарантирует стабильность и совместимость типов.
+                        </p>
+                        <h4 style="font-size: 13px; color: #fff; margin-bottom: 5px;">Основные API эндпоинты бэкенда:</h4>
+                        <div style="background: rgba(0,0,0,0.4); border: 1px solid var(--border-color); border-radius: 4px; padding: 10px; font-family: monospace; font-size: 11px; display: flex; flex-direction: column; gap: 8px;">
+                            <div><span style="color: var(--accent-teal);">POST</span> /api/connect — подключение к серверу СУБД и сканирование метаданных.</div>
+                            <div><span style="color: var(--accent-teal);">POST</span> /api/object-code — получение DDL/кода выбранного объекта.</div>
+                            <div><span style="color: var(--accent-teal);">POST</span> /api/query/execute — выполнение произвольного SQL-запроса.</div>
+                            <div><span style="color: var(--accent-teal);">POST</span> /api/query/plan — получение и парсинг плана выполнения запроса.</div>
+                            <div><span style="color: var(--accent-teal);">POST</span> /api/files/open-explorer — открытие файла в проводнике Windows.</div>
+                        </div>
+                        <h4 style="font-size: 13px; color: #fff; margin-bottom: 5px; margin-top: 10px;">Особенности работы с пулом подключений:</h4>
+                        <p style="color: var(--text-secondary); line-height: 1.6; font-size: 12px; margin-top: 0;">
+                            Для баз данных MSSQL и Oracle реализована автоматическая очистка неактивных или устаревших сессий (Connection Reset). При возникновении ошибок соединения скрипт выполняет сброс пула <code>engine.dispose()</code> и осуществляет мгновенную повторную попытку.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CodeMirror 5 Local Vendor Scripts -->
+    <script src="/static/vendor/js/codemirror.min.js"></script>
+    <script src="/static/vendor/js/sql.min.js"></script>
+    <script src="/static/vendor/js/matchbrackets.min.js"></script>
+    <script src="/static/vendor/js/closebrackets.min.js"></script>
+    <script src="/static/vendor/js/comment.min.js"></script>
+    <script src="/static/vendor/js/active-line.min.js"></script>
+    <script src="/static/vendor/js/match-highlighter.min.js"></script>
+    <script src="/static/vendor/js/foldcode.min.js"></script>
+    <script src="/static/vendor/js/foldgutter.min.js"></script>
+    <script src="/static/vendor/js/brace-fold.min.js"></script>
+    <script src="/static/vendor/js/comment-fold.min.js"></script>
+    <script src="/static/vendor/js/indent-fold.min.js"></script>
+
+    <!-- Prism.js Local Vendor -->
+    <script src="/static/vendor/js/prism-core.min.js"></script>
+    <script src="/static/vendor/js/prism-sql.min.js"></script>
+
+    <!-- Custom JS -->
+    <script src="/static/js/ide_extensions.js?v=2.0.0"></script>
+    <script src="/static/js/app.js?v=2.0.0"></script>
+</body>
+</html>

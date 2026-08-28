@@ -1,0 +1,92 @@
+[
+    {
+        "id": "rule_proc",
+        "name": "Префикс хранимых процедур",
+        "targetType": "procedure",
+        "pattern": "^dbo\\.SP_[a-zA-Z0-9_]+$",
+        "prefix": "dbo.SP_",
+        "severity": "warning",
+        "description": "Имя хранимой процедуры должно начинаться с префикса dbo.SP_"
+    },
+    {
+        "id": "rule_func",
+        "name": "Префикс функций",
+        "targetType": "function",
+        "pattern": "^dbo\\.FN_[a-zA-Z0-9_]+$",
+        "prefix": "dbo.FN_",
+        "severity": "warning",
+        "description": "Имя функции должно начинаться с префикса dbo.FN_"
+    },
+    {
+        "id": "rule_view",
+        "name": "Префикс представлений",
+        "targetType": "view",
+        "pattern": "^dbo\\.VW_[a-zA-Z0-9_]+$",
+        "prefix": "dbo.VW_",
+        "severity": "warning",
+        "description": "Имя представления должно начинаться с префикса dbo.VW_"
+    },
+    {
+        "id": "rule_trig",
+        "name": "Префикс триггеров",
+        "targetType": "trigger",
+        "pattern": "^dbo\\.TR_[a-zA-Z0-9_]+$",
+        "prefix": "dbo.TR_",
+        "severity": "warning",
+        "description": "Имя триггера должно начинаться с префикса dbo.TR_"
+    },
+    {
+        "id": "rule_table",
+        "name": "Префикс физических таблиц",
+        "targetType": "table",
+        "pattern": "^dbo\\.T[A-Z]_[a-zA-Z0-9_]+$",
+        "prefix": "dbo.T[A-Z]_",
+        "severity": "warning",
+        "description": "Имя таблицы должно начинаться с префикса dbo.T[A-Z]_ (где вторая буква — код подсистемы)"
+    },
+    {
+        "id": "rule_index",
+        "name": "Префикс индексов",
+        "targetType": "index",
+        "pattern": "^(ixn_|ixc_|ixnu_|ixcu_)[a-zA-Z0-9_]+$",
+        "prefix": "ixn_ / ixc_ / ixnu_ / ixcu_",
+        "severity": "warning",
+        "description": "Имена индексов должны начинаться с ixn_ (nonclustered), ixc_ (clustered), ixnu_ (nonclustered unique) или ixcu_ (clustered unique)"
+    },
+    {
+        "id": "rule_pkc",
+        "name": "Префикс первичных ключей (Clustered)",
+        "targetType": "pk_clustered",
+        "pattern": "^pkc_[a-zA-Z0-9_]+$",
+        "prefix": "pkc_",
+        "severity": "warning",
+        "description": "Имя кластеризованного первичного ключа должно начинаться с pkc_"
+    },
+    {
+        "id": "rule_pkn",
+        "name": "Префикс первичных ключей (Nonclustered)",
+        "targetType": "pk_nonclustered",
+        "pattern": "^pkn_[a-zA-Z0-9_]+$",
+        "prefix": "pkn_",
+        "severity": "warning",
+        "description": "Имя некластеризованного первичного ключа должно начинаться с pkn_"
+    },
+    {
+        "id": "rule_fk",
+        "name": "Префикс внешних ключей",
+        "targetType": "foreign_key",
+        "pattern": "^fk_[a-zA-Z0-9_]+__to__[a-zA-Z0-9_]+$",
+        "prefix": "fk_",
+        "severity": "warning",
+        "description": "Имя внешнего ключа должно быть в формате fk_ThisTable__ColumnB__to__RefTable__ColumnA"
+    },
+    {
+        "id": "rule_var",
+        "name": "Имя локальных переменных",
+        "targetType": "variable",
+        "pattern": "^@[a-zA-Z][a-zA-Z0-9_]*$",
+        "prefix": "@",
+        "severity": "warning",
+        "description": "Имя локальной переменной должно начинаться с @"
+    }
+]

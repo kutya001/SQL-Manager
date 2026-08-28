@@ -1,55 +1,39 @@
 @echo off
-title Database Schema Visualizer
-echo ===================================================
-echo   Database Schema Visualizer Launcher
-echo   MSSQL ^& SQLite Support Enabled
-echo ===================================================
+setlocal
+
+title SQLManager - Database Manager & Visualizer
+echo ===================================================================
+echo   SQLManager - Database Manager & Visualizer
+echo   MSSQL, PostgreSQL, MySQL, Oracle, SQLite Support Enabled
+echo ===================================================================
 echo.
 
 :: Check if virtual environment directory exists
-if not exist "venv" (
-    echo [Launcher] Virtual environment "venv" not found.
-    echo [Launcher] Checking for Python in the system...
-    
-    python --version >nul 2>&1
+if not exist "venv\Scripts\python.exe" (
+    echo [Launcher] Virtual environment "venv" not found or incomplete.
+    echo [Launcher] Initializing environment setup...
+    call Install.bat
     if errorlevel 1 (
-        echo [ERROR] Python is not installed or not added to PATH.
-        echo [ERROR] Please install Python 3.8+ and try again.
-        echo.
+        echo [ERROR] Environment setup failed. Cannot launch SQLManager.
         pause
         exit /b 1
     )
-    
-    echo [Launcher] Creating virtual environment...
-    python -m venv venv
-    if errorlevel 1 (
-        echo [ERROR] Failed to create virtual environment.
-        echo.
-        pause
-        exit /b 1
-    )
-    
-    echo [Launcher] Installing dependencies from requirements.txt...
-    .\venv\Scripts\python.exe -m pip install -r requirements.txt
-    if errorlevel 1 (
-        echo [ERROR] Failed to install dependencies.
-        echo.
-        pause
-        exit /b 1
-    )
-    echo [Launcher] Setup complete!
-    echo.
 )
 
-echo Activating virtual environment and starting server...
+echo [Launcher] Starting SQLManager on http://127.0.0.1:8000 ...
+echo [Launcher] Press Ctrl+C in this console to stop the server.
 echo.
+
 .\venv\Scripts\python.exe run.py
 if errorlevel 1 (
     echo.
-    echo [Launcher] Trying system Python because venv execution failed...
+    echo [Launcher Warning] venv execution returned error code.
+    echo [Launcher] Attempting fallback to system python...
     python run.py
 )
 
 echo.
-echo Server has shut down.
+echo ===================================================================
+echo   SQLManager server has stopped.
+echo ===================================================================
 pause
